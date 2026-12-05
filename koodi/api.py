@@ -71,6 +71,12 @@ def tuo_tiliote(nimi, sisalto, tanaan=None):
             "tuntemattomat": t["tuntemattomat"], "tila": bu.tilannekuva(tanaan)}
 
 
+def tuo_siirto(sisalto, tanaan=None):
+    """Vanhan Nuukan siirtotiedosto (zip) tämän laitteen tietoihin, ks. siirto.pura_siirto."""
+    import siirto
+    return siirto.pura_siirto(sisalto, tanaan)
+
+
 def luokittelu():
     d = bu.lataa()
     return {"tuntemattomat": ka.tuntemattomat(d["rivit"]), "kategoriat": ka.menokategoriat(d["meta"]),

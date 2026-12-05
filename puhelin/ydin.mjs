@@ -8,7 +8,8 @@
 
 // Koodi, jonka laskenta tarvitsee (polut repon juuresta). Julkaisukansiossa tiedostot ovat litteästi koodi/-kansiossa.
 export const KOODITIEDOSTOT = ["kuluanalyysi.py", "saastosovellus/budjetti.py", "saastosovellus/api.py",
-                               "saastosovellus/asetusmuokkaus.py", "saastosovellus/tekoaly.py"];
+                               "saastosovellus/asetusmuokkaus.py", "saastosovellus/tekoaly.py",
+                               "saastosovellus/siirto.py"];
 
 export const POLUT = { koodi: "/nuuka/koodi", tallessa: "/nuuka/tallessa",
                        data: "/nuuka/tallessa/data", sovellus: "/nuuka/tallessa/sovellus" };
@@ -40,7 +41,7 @@ export async function kaynnista(pyodide, { koodi = {}, esimerkit = {} } = {}, po
   pyodide.runPython(PYTHON_ALUSTUS);
 }
 
-// Reititys Pythonissa: virheet napataan samassa paikassa, ja tiliotteen base64 puretaan suoraan bytesiksi.
+// Reititys Pythonissa: virheet napataan samassa paikassa, ja tiliotteen ja siirtotiedoston base64 puretaan suoraan bytesiksi.
 const PYTHON_ALUSTUS = `
 import os, sys
 os.environ["KULUANALYYSI_DATA"] = _nuuka_polut["data"]
@@ -92,6 +93,13 @@ def _nuuka_kasittele(polku, metodi, runko_json):
             return 400, {"ok": False, "virhe": "Tiedoston sisältö ei ole kelvollinen."}
         return tulos(api.tuo_tiliote(runko.get("nimi"), sisalto))
 
+    def siirto():
+        try:
+            sisalto = base64.b64decode(str(runko.get("sisalto_b64", "")), validate=True)
+        except (binascii.Error, ValueError):
+            return 400, {"ok": False, "virhe": "Tiedoston sisältö ei ole kelvollinen."}
+        return tulos(api.tuo_siirto(sisalto))
+
     def luokittelu():
         return 200, api.luokittelu()
 
@@ -106,6 +114,7 @@ def _nuuka_kasittele(polku, metodi, runko_json):
         "/api/pin": {"GET": pin_get, "POST": pin_post},
         "/api/pin/nollaa": {"POST": pin_nollaa},
         "/api/tiliote": {"POST": tiliote},
+        "/api/siirto": {"POST": siirto},
         "/api/luokittelu": {"GET": luokittelu},
         "/api/luokittele": {"POST": luokittele},
     }

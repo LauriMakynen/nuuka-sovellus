@@ -4,7 +4,8 @@
   "budjetti.py",
   "api.py",
   "asetusmuokkaus.py",
-  "tekoaly.py"
+  "tekoaly.py",
+  "siirto.py"
  ],
  "esimerkit": [
   "asetukset.csv",

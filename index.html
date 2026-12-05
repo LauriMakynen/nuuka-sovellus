@@ -256,6 +256,11 @@ label.nappi.kiire,button:disabled{opacity:.6;pointer-events:none}
 .lomake input.pieni{margin-top:6px}
 button.linkkinappi{width:auto;background:none;box-shadow:none;color:var(--aksentti);font-weight:700;font-size:15px;padding:12px 0 0}
 button.linkkinappi:active{transform:none;box-shadow:none;opacity:.6}
+label.nappi.toissijainen{margin-top:12px;color:var(--aksentti);background:linear-gradient(180deg,var(--kortti),var(--kuoppa));
+box-shadow:inset 0 1px 0 var(--kiilto),0 3px 0 var(--toissija-ala),0 7px 10px -6px rgba(var(--sv),.35)}
+label.nappi.toissijainen:active{transform:translateY(2px);box-shadow:inset 0 1px 0 var(--kiilto),0 1px 0 var(--toissija-ala)}
+label.linkkinappi{display:inline-block;color:var(--aksentti);font-weight:700;font-size:15px;padding:12px 0 0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+label.linkkinappi.kiire{opacity:.6;pointer-events:none}
 </style></head><body><main id="sisalto"><p class="ali">Ladataan…</p></main>
 <nav id="nav">
 <a href="#tanaan" data-s="tanaan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx='12' cy='12' r='8.5'/><path d='M14.8 9.2a3.6 3.6 0 1 0 0 5.6M8 11h4.6M8 13.4h4.6'/></svg>Tänään</a><a href="#kirjaa" data-s="kirjaa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx='12' cy='12' r='8.5'/><path d='M12 8v8M8 12h8'/></svg>Kirjaa</a>
@@ -277,6 +282,7 @@ let jono = L.lue("jono", []);            // kirjaukset, joita ei vielä ole siir
 let poistot = L.lue("poistot", []);      // kotikoneella olevien kirjausten poistot, joita ei vielä siirretty
 let viimeSynk = L.lue("synk", null);
 let tarvitaanKirjautuminen = false, synkKaynnissa = false, viesti = null;
+let perilleViesti = null;     // näytetään näkymänvaihdon jälkeen (hashchange tyhjentää tavallisen viestin)
 let valittuKat = null, valittuPaiva = 0, valittuKateinen = false, valittuVk = null;
 let liukuArvo = null;
 let asetusJono = L.lue("asetusJono", []); // asetusmuutokset, joita ei vielä siirretty kotikoneelle
@@ -414,7 +420,7 @@ function rajatilanne(kkKat, rajat, paiva, dim){
 // ---------- synkronointi kotikoneen kanssa ----------
 // Kotinäytön sovellus pysyy iPhonen muistissa päiviä, jolloin sivua ei ladata uudelleen eikä uusi versio tule perille.
 // Kotikone kertoo oman versionsa tilannekuvassa (tila.versio); jos se on uudempi kuin tämä sivu, sivu ladataan kerran.
-const SOVELLUSVERSIO = 28;
+const SOVELLUSVERSIO = 30;
 function tarkistaVersio(){
   if (!tila || !tila.versio || tila.versio <= SOVELLUSVERSIO || kirjoittaa()) return;
   let yritetty = null; try { yritetty = sessionStorage.getItem("ladattuVersio"); } catch(e){}
@@ -1374,6 +1380,9 @@ const PT = {
   eiAsetuksia: "Asetuksia ei saatu laskettua. Avaa sovellus uudelleen.",
   asetusOdottaa: "odottaa tallennusta.",
   tunnitLasketaan: "Tuntien ja tulojen muutos lasketaan hetken kuluttua.",
+  siirtoOhje: "Tee tiedosto vanhan Nuukan valikosta: Siirrä puhelimeen.",
+  siirtoVahvistus: "Siirtotiedoston kategoriat, asetukset ja saldo korvaavat puhelimen omat. Tiliotteet ja kirjaukset yhdistetään. Jatketaanko?",
+  siirretty: v => `Siirretty: ${v.tiliotteita} tiliotetta, ${v.asetuksia} asetustiedostoa, ${v.kirjauksia} kirjausta.`,
   asetuksetAlaosa: "Asetukset tallentuvat tähän puhelimeen. Kategorioiden hakusanat opetetaan luokittelemalla tuntemattomat kaupat Kirjaa-näkymässä.",
 };
 let pinTila = null;            // null = selvitetään, "valinta" = ensikäynnistys, "kirjaudu" = lukittu, "ok" = auki
@@ -1384,6 +1393,7 @@ let synkUudelleen = false;     // synkronoinnin aikana tuli uusia kirjauksia: la
 let luokittelu = null;         // GET /api/luokittelu: {tuntemattomat, kategoriat, uudet_tyypit}
 const ohitetut = new Set();    // tällä käyttökerralla ohitetut tuntemattomat kaupat
 let luokKiire = false, luokViesti = null, tuontiKiire = false, tuontiViesti = null;
+let siirtoKiire = false, siirtoViesti = null;   // siirtotiedoston tuonti (tervetulokortti ja tuontikortti)
 const AUKI_PV = 90;            // PIN kysytään uudelleen 90 päivän päästä (kuten palvelimen istunto)
 
 function odottavia(){ return jono.length + poistot.length + harkJono.length + asetusJono.length + (saldoJono ? 1 : 0); }
@@ -1499,8 +1509,12 @@ function ensiNakymaPaikallinen(s){
   return `<div class="brandi"><div class="nimi">${LOGO}Nuuka</div></div>
   <div class="kortti paa"><div class="neule" aria-hidden="true"></div><h2>Tervetuloa!</h2>
     ${tyhjentynyt ? `<div class="varoitus">Puhelimen tallennustila on tyhjentynyt. Tuo tiliote uudelleen.</div>` : ""}
+    ${siirtoIlmoitus()}
     <p>Tuo ensimmäinen tiliote verkkopankista: Kirjaa → Tuo tiliote</p>
     <button type="button" onclick="location.hash='#kirjaa'">Tuo tiliote</button>
+    <input id="siirto" class="tiedosto" type="file" accept=".zip,application/zip" onchange="tuoSiirto(this)"${siirtoKiire ? " disabled" : ""}>
+    <label for="siirto" class="nappi toissijainen${siirtoKiire ? " kiire" : ""}">${siirtoKiire ? "Siirretään…" : "Tuo siirtotiedosto vanhasta Nuukasta"}</label>
+    <p class="ali">${PT.siirtoOhje}</p>
     <p class="ali">Nuuka laskee kaiken tässä puhelimessa. Tiliote ja kirjaukset eivät lähde puhelimesta minnekään.</p></div>`;
 }
 
@@ -1511,7 +1525,11 @@ function tuontikortti(){
     ${v ? `<div class="${v.ok ? "ilmoitus" : "varoitus"}" aria-live="polite">${esc(v.teksti)}</div>` : ""}
     <p class="ali">Lataa tiliote verkkopankista CSV-tiedostona ja valitse se tästä. Saman tiliotteen voi tuoda uudelleen: tapahtumat eivät tuplaannu.</p>
     <input id="tiliote" class="tiedosto" type="file" accept=".csv,text/csv" onchange="tuoTiliote(this)"${tuontiKiire ? " disabled" : ""}>
-    <label for="tiliote" class="nappi${tuontiKiire ? " kiire" : ""}">${tuontiKiire ? "Tuodaan…" : "Valitse tiliote"}</label></div>`;
+    <label for="tiliote" class="nappi${tuontiKiire ? " kiire" : ""}">${tuontiKiire ? "Tuodaan…" : "Valitse tiliote"}</label>
+    ${siirtoIlmoitus()}
+    <input id="siirto_k" class="tiedosto" type="file" accept=".zip,application/zip" onchange="tuoSiirto(this)"${siirtoKiire ? " disabled" : ""}>
+    <label for="siirto_k" class="linkkinappi${siirtoKiire ? " kiire" : ""}">${siirtoKiire ? "Siirretään…" : "Tuo siirtotiedosto vanhasta Nuukasta"}</label>
+    <p class="pieni-teksti" style="margin:4px 0 0">${PT.siirtoOhje}</p></div>`;
 }
 function base64(puskuri){
   const tavut = new Uint8Array(puskuri); let s = "";
@@ -1533,6 +1551,35 @@ window.tuoTiliote = async function(input){
     } else tuontiViesti = {ok: false, teksti: v.virhe || "Tuonti epäonnistui."};
   } catch(e){ tuontiViesti = {ok: false, teksti: virheTekstiPaikallinen(e)}; }
   finally { tuontiKiire = false; input.value = ""; piirra(); }
+};
+
+// ----- siirtotiedosto vanhasta Nuukasta (zip: asetukset, tiliotteet, kirjaukset) -----
+function siirtoIlmoitus(){
+  const v = siirtoViesti;
+  return v ? `<div class="${v.ok ? "ilmoitus" : "varoitus"}" aria-live="polite">${esc(v.teksti)}</div>` : "";
+}
+window.tuoSiirto = async function(input){
+  const tiedosto = input.files && input.files[0]; if (!tiedosto || siirtoKiire) return;
+  if (tiedosto.size > 50e6){ siirtoViesti = {ok: false, teksti: "Tiedosto on liian suuri siirtotiedostoksi (yli 50 Mt)."}; input.value = ""; piirra(); return; }
+  // tiliotteita on jo, kun laskettu tilannekuva on voimassa (tervetulokortti näkyy vain ilman sitä)
+  if (tila && !tyhja && !tyhjentynyt && !confirm(PT.siirtoVahvistus)){ input.value = ""; return; }
+  siirtoKiire = true; siirtoViesti = {ok: true, teksti: "Siirretään… Tämä voi kestää hetken."}; piirra();
+  try {
+    const {v} = await kutsu("/api/siirto", {sisalto_b64: base64(await tiedosto.arrayBuffer())});
+    if (v.ok){
+      if (v.tila && v.tila.ok){ tila = v.tila; L.kirjoita("tila", tila); tyhja = false; tyhjentynyt = false; }
+      const teksti = PT.siirretty(v);
+      siirtoViesti = {ok: true, teksti}; tuontiViesti = null; ohitetut.clear();
+      await paivitaLuokittelu();
+      if (tila){
+        viesti = teksti; siirtoViesti = null;
+        const s = (location.hash || "#tanaan").slice(1);
+        if (s !== "tanaan"){ perilleViesti = teksti; location.hash = "#tanaan"; }
+        window.scrollTo(0, 0);
+      }
+    } else siirtoViesti = {ok: false, teksti: v.virhe || "Siirto epäonnistui."};
+  } catch(e){ siirtoViesti = {ok: false, teksti: virheTekstiPaikallinen(e)}; }
+  finally { siirtoKiire = false; input.value = ""; piirra(); }
 };
 
 // ----- tuntemattomien kauppojen luokittelu: yksi kerrallaan -----
@@ -1593,6 +1640,9 @@ window.luokittele = async function(e){
 // ---------- paikallinen tila: loppu ----------
 
 // ---------- ohjaus ----------
+function viestiPerille(){ const v = perilleViesti; perilleViesti = null; return v; }
+// Siirtyy Tänään-näkymään niin, että juuri asetettu viesti näkyy siellä (hashchange tyhjentäisi sen).
+function tanaanViestein(){ if ((location.hash || "#tanaan") !== "#tanaan"){ perilleViesti = viesti; location.hash = "#tanaan"; } }
 window.valitseKat = function(k){ valittuKat = k; document.querySelectorAll(".chipit button").forEach(b => b.classList.toggle("valittu", b.dataset.k === k));
   const v = document.getElementById("rajavihje"); if (v) v.innerHTML = rajavihje(k); };
 window.valitsePaiva = function(i){ valittuPaiva = i; document.querySelectorAll(".paiva.pv button").forEach((b,j) => b.classList.toggle("valittu", j === i)); };
@@ -1610,7 +1660,7 @@ window.tallenna = function(ev){
   const rx = rajat(t).find(y => y.kategoria === valittuKat);
   if (rx && rx.tila === "yli") viesti += ` ${lyhyt(valittuKat)}-raja ylittyi ${eur(-rx.jaljella)}.`;
   else if (rx && rx.tila === "varoitus") viesti += ` ${lyhyt(valittuKat)}: rajasta jäljellä ${eur(rx.jaljella)}.`;
-  location.hash = "#tanaan"; piirra(); window.scrollTo(0, 0); synkronoi(false); return false;
+  tanaanViestein(); piirra(); window.scrollTo(0, 0); synkronoi(false); return false;
 };
 window.synkronoi = synkronoi; window.kirjaudu = kirjaudu; window.poistaKirjaus = poistaKirjaus;
 
@@ -1652,7 +1702,7 @@ function piirra(){
      <input id="pin2" class="pieni" type="password" inputmode="numeric" placeholder="PIN-koodi"><div style="height:8px"></div><button type="submit">Kirjaudu</button></form></div>` + html;
   el.innerHTML = html;
 }
-window.addEventListener("hashchange", () => { viesti = null; if (PAIKALLINEN) luokViesti = null; piirra(); });
+window.addEventListener("hashchange", () => { viesti = viestiPerille(); if (PAIKALLINEN) luokViesti = null; piirra(); });
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible"){ piirraTaustalla(); synkronoi(false);
   if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => {}); } });
 window.addEventListener("online", () => { if (!PAIKALLINEN) synkronoi(false); });

@@ -24,10 +24,12 @@ os.makedirs(DATA, exist_ok=True)
 
 # ---------------------------------------------------------------- pikakirjaukset
 
-def lue_pikakirjaukset():
-    if not os.path.exists(PIKA):
+def lue_pikakirjaukset(polku=None):
+    """Pikakirjaukset tiedostosta (oletus PIKA; siirto lukee toisen tiedoston samoilla säännöillä)."""
+    polku = polku or PIKA
+    if not os.path.exists(polku):
         return []
-    with open(PIKA, encoding="utf-8") as f:
+    with open(polku, encoding="utf-8") as f:
         out = []
         for r in csv.DictReader(f, delimiter=";"):
             try:
@@ -56,11 +58,20 @@ def lisaa_pikakirjaus(summa, kategoria, selite="", pvm=None, kid=None, aika=None
     if kid and any(x["id"] == kid for x in k):
         return False
     nyt = datetime.datetime.now()
-    k.append(dict(id=(kid or uuid.uuid4().hex[:10])[:40], pvm=pvm or nyt.date(), aika=aika or nyt.strftime("%H:%M"),
-                  summa=round(abs(summa), 2), kategoria=kategoria.replace(";", ","),
-                  selite=(selite or "").replace(";", ",").replace("\n", " ")[:60], kateinen=bool(kateinen)))
+    k.append(puhdista_kirjaus(dict(id=kid or uuid.uuid4().hex[:10], pvm=pvm or nyt.date(),
+                                   aika=aika or nyt.strftime("%H:%M"), summa=summa, kategoria=kategoria,
+                                   selite=selite, kateinen=kateinen)))
     _tallenna(k)
     return True
+
+
+def puhdista_kirjaus(k):
+    """Pikakirjaus tallennettavaan muotoon: id enintään 40 merkkiä, summa positiivinen, ei puolipisteitä eikä
+    rivinvaihtoja kategoriassa tai selitteessä (selite enintään 60 merkkiä)."""
+    return dict(id=str(k["id"])[:40], pvm=k["pvm"], aika=str(k.get("aika") or "")[:5], summa=round(abs(k["summa"]), 2),
+                kategoria=str(k["kategoria"]).replace(";", ",").replace("\n", " "),
+                selite=str(k.get("selite") or "").replace(";", ",").replace("\n", " ")[:60],
+                kateinen=bool(k.get("kateinen")))
 
 
 def poista_pikakirjaus(kid):
@@ -384,6 +395,7 @@ def tilannekuva(tanaan=None):
                 kategoriat=[[k, lyhyt(k)] for k in kirjauskategoriat(data)],
                 pankki=pankki, pika=pika_kk, viimeiset=viimeiset, viikot=vk, polku=polku,
                 tiliote_pvm=viimeisin.isoformat() if viimeisin else None,
+                tiliote_rivit=len(rivit),   # kaikki tiliotteen rivit (tuplien tarkistus, e2e)
                 ennuste=dict(tulos=round(enn["tulos_enn"]), ala=round(enn["tulos_ala"]), yla=round(enn["tulos_yla"]),
                              menot=round(enn["menot_enn"])) if enn else None)
 
@@ -553,11 +565,12 @@ HARKINTA_KENTAT = ["id", "nimi", "summa", "lisatty", "harkinta_pv", "tila", "rat
 HARKINTA_TILAT = ("harkinnassa", "ostettu", "jatetty", "poistettu")
 
 
-def lue_harkinta():
-    if not os.path.exists(HARKINTA):
+def lue_harkinta(polku=None):
+    polku = polku or HARKINTA
+    if not os.path.exists(polku):
         return []
     out = []
-    with open(HARKINTA, encoding="utf-8") as f:
+    with open(polku, encoding="utf-8") as f:
         for r in csv.DictReader(f, delimiter=";"):
             try:
                 out.append(dict(id=r["id"], nimi=r["nimi"], summa=float(r["summa"]), lisatty=r["lisatty"],
