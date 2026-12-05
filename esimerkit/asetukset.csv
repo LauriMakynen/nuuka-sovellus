@@ -1,0 +1,37 @@
+asetus;arvo
+# Nuukan asetukset. Arvoja voi muuttaa sovelluksen Asetukset-näkymässä. Tyhjä arvo = oletus.
+# saastotavoite: paljonko kuukaudessa halutaan säästää (€). Päiväbudjetti lasketaan niin, että tämä jää yli.
+saastotavoite;200
+# kiinteat: kategoriat, joiden menot toistuvat joka kuu (odotetaan edellisen kuun mukaan). Pilkulla eroteltuna.
+kiinteat;Asuminen,Puhelin ja netti,Tilaukset ja sovellukset
+# ennustetut_tulot: tulokategoriat, joiden odotetaan toistuvan edellisen kuun mukaan.
+ennustetut_tulot;Palkka,Opintotuki
+# tulot_kuussa: odotetut tulot kuussa (€); tyhjä = lasketaan tiliotteista.
+tulot_kuussa;
+# varaus: summa (€/kk), joka jätetään budjetin ulkopuolelle yllätyksiä varten.
+varaus;0
+# kertaosto_raja: tätä suuremmat yksittäiset ostot (€) eivät vaikuta ennusteen tahtiin.
+kertaosto_raja;50
+# sijoitustuotto: oletettu vuosituotto (%) tulevaisuuslaskurissa ja harkintalistassa.
+sijoitustuotto;6
+# sijoitusten_arvo: sijoitusten nykyarvo (€); tyhjä = sijoitettu yhteensä tiliotteista.
+sijoitusten_arvo;
+# Tuntipalkkainen työ: tulo = tunnit_kuussa × tuntipalkka × (1 − veroprosentti/100), kun palkka tulee maksajalta
+# tuntipalkka_maksaja (nimi kuten tiliotteella). Tyhjä = ei tuntipalkkaa.
+tuntipalkka;
+veroprosentti;
+tunnit_kuussa;
+tuntipalkka_maksaja;
+# ennuste_kuukaudet: montako viimeisintä kuukautta ennuste käyttää; tyhjä = kaikki.
+ennuste_kuukaudet;
+# tiliotteiden_tuonti: puhelimessa tiliote tuodaan Kirjaa-näkymästä, joten automaattinen tuonti on pois.
+tiliotteiden_tuonti;pois
+# tekoaly: Clauden viikkokommentti; pois = ei mitään verkkokutsuja.
+tekoaly;pois
+# vuosimenot_budjettiin: kylla = vuosimenoihin varataan joka kuu 1/12 päiväbudjetista; ei = vain tieto.
+vuosimenot_budjettiin;kylla
+# vuosimenot_alku: kuukausi, josta varaus on ollut mukana budjetissa (Nuuka kirjaa tämän itse).
+vuosimenot_alku;
+# opintolaina: lainan määrä nyt (€); tyhjä = lasketaan tiliotteiden nostoista. opintolainan_korko: %/v (tyhjä = ei näytetä).
+opintolaina;
+opintolainan_korko;

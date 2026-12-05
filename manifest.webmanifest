@@ -1,0 +1,22 @@
+{
+ "name": "Nuuka",
+ "short_name": "Nuuka",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#f4efe6",
+ "theme_color": "#b3262e",
+ "lang": "fi",
+ "icons": [
+  {
+   "src": "kuvake-180.png",
+   "sizes": "180x180",
+   "type": "image/png"
+  },
+  {
+   "src": "kuvake-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  }
+ ]
+}

@@ -1,0 +1,1669 @@
+<!doctype html>
+<html lang="fi"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Nuuka">
+<meta name="theme-color" content="#f4efe6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1c2230" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="kuvake-180.png">
+<title>Nuuka</title>
+<style>
+:root{/* Sukanvarsi-teema: villasukan värit (luonnonvalkoinen, puolukka, havu) */
+--bg:#f4efe6;--kortti:#fffdf8;--teksti:#2a2522;--heikko:#6b645c;--raja:#e4dccb;--vihr:#2f5d46;--vihr-bg:#e5ede5;
+--pun:#b3261e;--kelt-bg:#fbefd2;--aksentti:#2f5d46;--palkki:#e7dfd0;--puolukka:#b3262e;--puolukka-teksti:#b3262e;--kolikko:#e2b33c}
+@media (prefers-color-scheme:dark){:root{/* yönsininen ja villanharmaa */
+--bg:#1c2230;--kortti:#262d3b;--teksti:#f1ece3;--heikko:#b5aea3;--raja:#384052;--vihr:#7fc49b;--vihr-bg:#213a2e;
+--pun:#ff8a8a;--kelt-bg:#3a3215;--aksentti:#7fc49b;--palkki:#3a4152;--puolukka:#c93a44;--puolukka-teksti:#ff8f8f;--kolikko:#e2b33c}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--teksti);font:16px/1.4 ui-rounded,"SF Pro Rounded","Nunito",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+padding:calc(env(safe-area-inset-top) + 4px) 16px calc(80px + env(safe-area-inset-bottom))}
+main{max-width:520px;margin:0 auto}
+h1{font-size:15px;font-weight:600;color:var(--heikko);margin:14px 0 6px}
+h2{font-size:15px;margin:0 0 10px}
+.kortti{background:var(--kortti);border:1px solid var(--raja);border-radius:20px;padding:16px;margin:12px 0}
+.iso{font-size:60px;font-weight:800;letter-spacing:-.02em;line-height:1.05;font-variant-numeric:tabular-nums}
+.keski{font-size:34px;font-weight:700;font-variant-numeric:tabular-nums}
+.plus{color:var(--vihr)}.miinus{color:var(--pun)}
+.ali{color:var(--heikko);font-size:14px}
+.rivi{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:7px 0;border-top:1px solid var(--raja);font-variant-numeric:tabular-nums}
+.rivi:first-child{border-top:0}
+.palkki{height:14px;border-radius:7px;background:var(--raja);overflow:hidden;margin:10px 0 4px}
+.palkki>div{height:100%;border-radius:7px}
+.rivi.pieni{font-size:14px}
+input[type=range]{width:100%;margin:14px 0 6px;accent-color:var(--aksentti);height:28px}
+.liukutulos{font-size:34px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums;margin:4px 0 0}
+.liukupv{text-align:center;font-size:17px;margin-top:6px;font-variant-numeric:tabular-nums}
+.pikavalinnat{display:flex;gap:6px;margin-top:8px}
+.pikavalinnat button{flex:1;font-size:13px;font-weight:500;padding:8px 4px;background:var(--bg);color:var(--teksti);border:1px solid var(--raja)}
+.rivi>span:last-child{white-space:nowrap}
+.ruudukko{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.laatikko{background:var(--bg);border-radius:12px;padding:10px 12px}
+.laatikko b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.palkki{height:10px;background:var(--palkki);border-radius:6px;overflow:hidden;margin:10px 0 4px}
+.palkki span{display:block;height:100%;background:var(--aksentti)}
+.palkki span.yli{background:var(--pun)}
+.varoitus{background:var(--kelt-bg);border-radius:12px;padding:10px 12px;font-size:14px;margin:12px 0}
+.himmea{opacity:.5}
+.ilmoitus{background:var(--vihr-bg);border-radius:12px;padding:10px 12px;font-size:14px;margin:12px 0}
+.tila{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:var(--heikko);margin-top:8px}
+.tila button{width:auto;font-size:13px;padding:6px 10px;background:var(--kortti);color:var(--aksentti);border:1px solid var(--raja)}
+input{width:100%;font-size:28px;padding:12px 14px;border:1px solid var(--raja);border-radius:12px;background:var(--bg);color:var(--teksti);font-variant-numeric:tabular-nums}
+input.pieni{font-size:16px;padding:10px 12px;margin-top:10px}
+.chipit{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.chipit button{width:auto;padding:9px 13px;border:1px solid var(--raja);border-radius:999px;font-size:15px;font-weight:400;background:var(--bg);color:var(--teksti)}
+.chipit button.valittu{background:var(--aksentti);color:var(--kortti);border-color:var(--aksentti)}
+.paiva{display:flex;gap:8px;margin-top:10px}
+.paiva button{flex:1;font-size:14px;font-weight:500;padding:8px;background:var(--bg);color:var(--teksti);border:1px solid var(--raja)}
+.paiva button.valittu{background:var(--aksentti);color:var(--kortti);border-color:var(--aksentti)}
+button{width:100%;font-size:17px;font-weight:600;padding:14px;border:0;border-radius:12px;background:var(--aksentti);color:var(--kortti);cursor:pointer;font-family:inherit}
+button.poista{background:transparent;color:var(--pun);font-weight:500;font-size:14px;padding:2px 0 2px 10px;width:auto}
+.pieni-teksti{font-size:12px;color:var(--heikko)}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--kortti);border-top:1px solid var(--raja);display:flex;
+padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+nav a{flex:1;text-align:center;color:var(--heikko);text-decoration:none;font-size:15px;padding:12px 4px;border-radius:10px}
+nav a.valittu{color:var(--puolukka-teksti);font-weight:700;background:var(--bg)}
+button[type=submit]{background:var(--puolukka);color:#fff;font-weight:700}
+/* kirjoneulekaista Tänään-kortin yläreunassa */
+.neule{height:14px;margin:-16px -16px 14px;border-radius:19px 19px 0 0;background-color:var(--puolukka);
+background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14'%3E%3Cpath d='M7 2l5 5-5 5-5-5z' fill='none' stroke='%23f4efe6' stroke-width='1.6'/%3E%3C/svg%3E");background-size:14px 14px}
+.brandi{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 0 4px}
+.brandi .nimi{display:flex;align-items:center;gap:10px;font-weight:800;font-size:22px;letter-spacing:-.01em}
+.brandi .pvm{font-size:14px;font-weight:600;color:var(--heikko)}
+.nuuka-aani{display:flex;gap:12px;align-items:center}
+.ratas{display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:12px;color:var(--heikko);margin-left:-4px}
+.ratas:hover{color:var(--teksti)}
+select{font-family:inherit}
+.oikea{text-align:right}
+a{color:var(--aksentti)}
+.tavoite{border-top:1px solid var(--raja);padding:12px 0 4px}
+.tavoite:first-of-type{border-top:0;padding-top:0}
+.tavoite .otsikko{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-variant-numeric:tabular-nums}
+.tavoite .otsikko>span:last-child{white-space:nowrap}
+.merkki{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--vihr-bg);color:var(--vihr)}
+.merkki.kesken{background:var(--kelt-bg);color:var(--heikko)}
+svg.pylvaat{width:100%;height:auto;display:block;margin-top:8px}
+svg.pylvaat text{font-size:10px;fill:var(--heikko);font-family:inherit}
+:root{--ennuste:#c26a1b;--ennuste-bg:rgba(194,106,27,.14)}
+@media (prefers-color-scheme:dark){:root{--ennuste:#f0a35e;--ennuste-bg:rgba(240,163,94,.16)}}
+svg.kaavio{width:100%;height:auto;display:block;margin-top:6px}
+svg.kaavio text{font-size:10px;fill:var(--heikko);font-family:inherit}
+.selite{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--heikko);margin-top:6px}
+.selite i{display:inline-block;width:18px;height:0;border-top:3px solid;vertical-align:middle;margin-right:5px}
+
+/* ---------- Syvyys (3D): kohokortit, upotetut kentät, painuvat napit, kelluva alapalkki ---------- */
+:root{--sv:70,48,22;--kortti2:#faf5ea;--kuoppa:#efe8d9;--kiilto:rgba(255,255,255,.9);--nappi-ala:#1d4230;--nappi-yla:#3d7559;
+--puolukka-yla:#cf3a43;--puolukka-ala:#7d151b;--toissija-ala:#d9cfba;
+--kohotus:inset 0 1px 0 var(--kiilto),0 1px 2px rgba(var(--sv),.10),0 10px 22px -8px rgba(var(--sv),.22),0 26px 44px -26px rgba(var(--sv),.30);
+--upotus:inset 0 2px 5px rgba(var(--sv),.16),inset 0 -1px 0 var(--kiilto)}
+@media (prefers-color-scheme:dark){:root{--sv:0,0,0;--kortti2:#212836;--kuoppa:#181d28;--kiilto:rgba(255,255,255,.07);--nappi-ala:#3f8560;--nappi-yla:#9bd6b3;
+--puolukka-yla:#dc4a54;--puolukka-ala:#7a1a22;--toissija-ala:#141923;
+--kohotus:inset 0 1px 0 var(--kiilto),0 2px 4px rgba(0,0,0,.35),0 14px 30px -10px rgba(0,0,0,.6);
+--upotus:inset 0 2px 6px rgba(0,0,0,.5),inset 0 -1px 0 var(--kiilto)}}
+body{background:radial-gradient(130% 55% at 50% -12%,var(--kiilto),transparent 62%) no-repeat,var(--bg);padding-bottom:calc(104px + env(safe-area-inset-bottom))}
+.kortti{border:0;border-radius:24px;background:linear-gradient(180deg,var(--kortti),var(--kortti2));box-shadow:var(--kohotus);margin:16px 0}
+.neule{height:18px;border-radius:24px 24px 0 0;box-shadow:inset 0 -4px 5px rgba(0,0,0,.20),inset 0 2px 2px rgba(255,255,255,.25)}
+.iso{text-shadow:0 1px 0 var(--kiilto),0 10px 18px rgba(var(--sv),.20)}
+.keski,.liukutulos{text-shadow:0 1px 0 var(--kiilto)}
+.laatikko{background:var(--kuoppa);box-shadow:var(--upotus);border-radius:16px;padding:12px 14px}
+input:not([type=range]),select{background:var(--kuoppa);box-shadow:var(--upotus);border-color:transparent;border-radius:14px}
+input:not([type=range]):focus,select:focus{outline:2px solid var(--aksentti);outline-offset:1px}
+.palkki{height:14px;border-radius:8px;background:var(--kuoppa);box-shadow:var(--upotus)}
+.palkki span,.palkki>div{position:relative;border-radius:8px;box-shadow:0 1px 2px rgba(var(--sv),.35)}
+.palkki span::after,.palkki>div::after{content:"";position:absolute;inset:0;border-radius:8px;background:linear-gradient(180deg,rgba(255,255,255,.42),rgba(255,255,255,0) 58%)}
+button{border-radius:14px;background:linear-gradient(180deg,var(--nappi-yla),var(--aksentti));
+box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 4px 0 var(--nappi-ala),0 12px 16px -8px rgba(var(--sv),.45);
+transition:transform .07s ease,box-shadow .07s ease;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button:active{transform:translateY(3px);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 1px 0 var(--nappi-ala),0 3px 6px -3px rgba(var(--sv),.4)}
+button[type=submit]{background:linear-gradient(180deg,var(--puolukka-yla),var(--puolukka));
+box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 4px 0 var(--puolukka-ala),0 12px 16px -8px rgba(var(--sv),.5)}
+button[type=submit]:active{box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 1px 0 var(--puolukka-ala),0 3px 6px -3px rgba(var(--sv),.4)}
+.pikavalinnat button,.paiva button,.chipit button,.tila button{background:linear-gradient(180deg,var(--kortti),var(--kuoppa));border:0;
+box-shadow:inset 0 1px 0 var(--kiilto),0 3px 0 var(--toissija-ala),0 7px 10px -6px rgba(var(--sv),.35)}
+.pikavalinnat button:active,.paiva button:active,.chipit button:active,.tila button:active{transform:translateY(2px);
+box-shadow:inset 0 1px 0 var(--kiilto),0 1px 0 var(--toissija-ala)}
+.chipit{gap:10px 8px}
+.chipit button.valittu,.paiva button.valittu{background:linear-gradient(180deg,var(--aksentti),var(--nappi-yla));color:var(--kortti);
+transform:translateY(2px);box-shadow:inset 0 3px 6px rgba(0,0,0,.30),0 1px 0 var(--nappi-ala)}
+button.poista{background:none;box-shadow:none}
+button.poista:active{transform:none;box-shadow:none;opacity:.6}
+.varoitus,.ilmoitus{border-radius:16px;box-shadow:inset 0 1px 0 var(--kiilto),0 6px 14px -8px rgba(var(--sv),.25)}
+.kortti .varoitus,.kortti .ilmoitus{box-shadow:var(--upotus)}
+.merkki{box-shadow:inset 0 1px 0 var(--kiilto),0 1px 2px rgba(var(--sv),.18)}
+.brandi svg{filter:drop-shadow(0 4px 5px rgba(var(--sv),.32))}
+.brandi .pvm{font-size:13px;white-space:nowrap}
+.ratas{background:linear-gradient(180deg,var(--kortti),var(--kuoppa));border-radius:50%;flex:none;
+box-shadow:inset 0 1px 0 var(--kiilto),0 3px 0 var(--toissija-ala),0 8px 12px -6px rgba(var(--sv),.35)}
+.ratas:active{transform:translateY(2px);box-shadow:inset 0 1px 0 var(--kiilto),0 1px 0 var(--toissija-ala)}
+nav{left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));max-width:520px;margin:0 auto;padding:6px;gap:4px;border:0;border-radius:26px;
+background:var(--kortti);
+box-shadow:inset 0 1px 0 var(--kiilto),0 2px 4px rgba(var(--sv),.14),0 16px 32px -10px rgba(var(--sv),.45)}
+nav a{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;font-weight:600;padding:8px 4px 7px;border-radius:20px;
+transition:transform .07s ease;-webkit-tap-highlight-color:transparent}
+nav a svg{width:24px;height:24px;display:block}
+nav a.valittu{background:linear-gradient(180deg,var(--kortti),var(--kuoppa));
+box-shadow:inset 0 1px 0 var(--kiilto),0 3px 0 var(--toissija-ala),0 8px 12px -6px rgba(var(--sv),.4);transform:translateY(-2px)}
+nav a:active{transform:translateY(1px)}
+@media (prefers-reduced-motion:reduce){button,nav a,.ratas{transition:none}}
+
+/* ---------- Kuun tila taustassa: neulepinnan läpi kajastava hehku ----------
+   veren punainen = kuukausi miinuksella, dollarin vihreä = plussalla (body[data-kuu]). Vain tausta: kortit eivät muutu.
+   Suorituskyky (iPhone): kaksi paikallaan pysyvää, omaan kerrokseensa nostettua tasoa; EI mix-blend-modea, EI
+   mask-compositea, EI backdrop-filteriä eikä periytyvien muuttujien animointia. Vain läpinäkyvyys animoituu. */
+body::before,body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:0;
+  transform:translateZ(0);will-change:opacity;transition:opacity .8s ease}
+body::before{-webkit-mask-image:radial-gradient(115% 50% at 50% -6%,#000 0%,rgba(0,0,0,.55) 40%,transparent 74%);
+  mask-image:radial-gradient(115% 50% at 50% -6%,#000 0%,rgba(0,0,0,.55) 40%,transparent 74%);background-size:22px 22px}
+body::after{top:auto;height:26vh;-webkit-mask-image:linear-gradient(0deg,#000,transparent);mask-image:linear-gradient(0deg,#000,transparent)}
+/* vinoneliökuvio on piirretty valmiiksi kummallakin värillä (data-URI:ssa ei voi käyttää CSS-muuttujia) */
+body[data-kuu=miinus]::before{background-color:rgba(138,3,3,.50);
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22'%3E%3Cpath d='M11 3l8 8-8 8-8-8z' fill='none' stroke='%236b0000' stroke-opacity='.45' stroke-width='1.3'/%3E%3C/svg%3E")}
+body[data-kuu=plus]::before{background-color:rgba(133,187,101,.62);
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22'%3E%3Cpath d='M11 3l8 8-8 8-8-8z' fill='none' stroke='%232e6b3f' stroke-opacity='.40' stroke-width='1.3'/%3E%3C/svg%3E")}
+body[data-kuu=miinus]::after{background:rgba(138,3,3,.34)}
+body[data-kuu=plus]::after{background:rgba(46,107,63,.30)}
+body[data-kuu=miinus]::before,body[data-kuu=plus]::before{opacity:1;animation:hengitys 8s ease-in-out 1s infinite alternate}
+body[data-kuu=miinus]::after,body[data-kuu=plus]::after{opacity:1}
+@media (prefers-color-scheme:dark){
+  body[data-kuu=miinus]::before{background-color:rgba(190,20,30,.50)}
+  body[data-kuu=plus]::before{background-color:rgba(70,170,90,.42)}
+  body[data-kuu=miinus]::after{background:rgba(150,10,15,.40)}
+  body[data-kuu=plus]::after{background:rgba(40,130,70,.34)}}
+@keyframes hengitys{from{opacity:1}to{opacity:.72}}
+@media (prefers-reduced-motion:reduce){body::before{animation:none!important}body::before,body::after{transition:none}}
+
+/* ---------- Uusi ilme (v26): havu pääväri, punainen vain koristeena ja ylityksille, rauhalliset kortit ----------
+   Yksi kohokortti (Tänään- ja Kuukausi-näkymän pääkortti .paa), muut kortit litteitä. Alapalkki koko leveydeltä. */
+:root{--bg:#f3eee4;--teksti:#231f1c;--heikko:#5e574f;--raja:#ece4d4;--palkki:#e7dfcf;--oranssi:#c2671a;
+--yli:#9e2a2a;--yli-bg:#f6e0dc;--yli-teksti:#8f1a1a;--ok-bg:#e3ece4;--ok-teksti:#24543b;--huom-bg:#f8ead2;--huom-teksti:#7a4a0c}
+@media (prefers-color-scheme:dark){:root{--bg:#1c2230;--teksti:#f1ece3;--heikko:#b5aea3;--raja:#384052;--oranssi:#e8954a;--yli:#e05a5a;--yli-bg:#4a2326;--yli-teksti:#ffaaa5;
+--ok-bg:#213a2e;--ok-teksti:#9fd9b4;--huom-bg:#43341a;--huom-teksti:#f2c98a;--palkki:#333b4c}}
+body{padding-bottom:calc(168px + env(safe-area-inset-bottom))}
+h1{font-size:24px;font-weight:900;color:var(--teksti);letter-spacing:-.01em;margin:16px 0 4px}
+h2{font-size:17px;font-weight:800}
+.kortti{background:var(--kortti);box-shadow:none;border-radius:20px;margin:14px 0;padding:16px 18px}
+.kortti.paa{border-radius:28px;padding:20px 22px 22px;box-shadow:0 1px 2px rgba(var(--sv),.08),0 22px 40px -22px rgba(var(--sv),.35)}
+.kortti.paa .neule{margin:-20px -22px 18px;height:12px;border-radius:0;box-shadow:none}
+.kortti .neule{margin:-16px -18px 14px;border-radius:0}
+.kortti .varoitus,.kortti .ilmoitus{box-shadow:none}
+.varoitus{background:var(--huom-bg);color:var(--teksti)}
+.ilmoitus{background:var(--ok-bg);color:var(--teksti)}
+.varoitus,.ilmoitus{box-shadow:none;border-radius:16px}
+.otsakerivi{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.chip{display:inline-block;font-size:13px;font-weight:800;border-radius:999px;padding:4px 10px;white-space:nowrap;background:var(--ok-bg);color:var(--ok-teksti)}
+.chip.huom{background:var(--huom-bg);color:var(--huom-teksti)}
+.chip.yli{background:var(--yli-bg);color:var(--yli-teksti)}
+.iso{font-size:84px;font-weight:900;letter-spacing:-.04em;line-height:.95;text-shadow:none;margin:6px 0 4px;display:flex;align-items:baseline;gap:6px}
+.iso small{font-size:34px;font-weight:800;color:var(--heikko);letter-spacing:0}
+.iso.miinus{color:var(--yli-teksti)}
+.varsi{display:grid;grid-template-columns:repeat(20,minmax(0,1fr));gap:3px;margin:8px 0 6px}
+.varsi i{display:block;height:24px;border-radius:6px;background:var(--palkki)}
+.varsi i.t{background:var(--aksentti)}.varsi i.o{background:var(--oranssi)}.varsi i.y{background:var(--yli)}
+.varsi i.nyt{box-shadow:inset 0 0 0 2px var(--teksti)}
+.varsiotsikko,.varsiala{display:flex;justify-content:space-between;font-size:13px;font-weight:700;color:var(--heikko)}
+.varsiala{font-size:12px;font-weight:600}
+.laatikot{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+.laatikot .laatikko{background:var(--kortti);box-shadow:none;border-radius:20px;padding:14px 16px;display:flex;flex-direction:column;gap:2px}
+.laatikot .laatikko b{font-size:26px;font-weight:900;letter-spacing:-.02em}
+.laatikot .laatikko b.miinus{color:var(--yli-teksti)}
+.laatikko .ali{font-size:13px}
+.tila{margin:0 4px}
+.tila button{box-shadow:none;background:var(--kortti)}
+button[type=submit],.kirjaa-fab{background:linear-gradient(180deg,var(--nappi-yla),var(--aksentti));color:var(--kortti);font-weight:800;
+box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 4px 0 var(--nappi-ala),0 14px 22px -10px rgba(var(--sv),.55)}
+button[type=submit]:active{box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 1px 0 var(--nappi-ala)}
+.kirjaa-fab{position:fixed;left:16px;right:16px;max-width:488px;margin:0 auto;bottom:calc(76px + env(safe-area-inset-bottom));
+display:flex;align-items:center;justify-content:center;gap:8px;min-height:56px;border-radius:18px;font-size:17px;text-decoration:none;z-index:5}
+.kirjaa-fab:active{transform:translateY(3px);box-shadow:0 1px 0 var(--nappi-ala)}
+nav{left:0;right:0;bottom:0;max-width:none;margin:0;border-radius:0;gap:0;padding:6px 12px calc(8px + env(safe-area-inset-bottom));
+background:var(--kortti);border-top:1px solid var(--raja);box-shadow:none}
+nav a{border-radius:12px}
+nav a.valittu{background:none;box-shadow:none;transform:none;color:var(--aksentti);font-weight:800}
+.chipit{flex-wrap:nowrap;overflow-x:auto;margin:12px -16px;padding:2px 16px 8px;scrollbar-width:none}
+.chipit::-webkit-scrollbar{display:none}
+.chipit button{flex:none;min-height:44px;padding:0 16px;font-weight:700}
+input#summa{font-size:56px;font-weight:900;text-align:center;background:transparent;box-shadow:none;letter-spacing:-.02em;padding:8px 0}
+input#summa:focus{outline:none}
+.vkpylvaat{position:relative;height:150px;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px;align-items:end;margin-top:12px}
+.vkpylvaat button{height:100%;padding:0;border-radius:9px 9px 4px 4px;box-shadow:none;background:var(--aksentti);min-height:6px}
+.vkpylvaat button.o{background:var(--oranssi)}.vkpylvaat button.k{background:var(--palkki)}
+.vkpylvaat button.val{box-shadow:0 0 0 3px var(--kortti),0 0 0 5px var(--teksti)}
+.vkpylvaat .raja{position:absolute;left:0;right:0;border-top:2px dashed var(--heikko);pointer-events:none}
+.vknimet{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px;font-size:12px;font-weight:700;color:var(--heikko);text-align:center;margin-top:6px}
+.katpalkki{height:8px;border-radius:4px;background:var(--palkki);overflow:hidden;margin:4px 0 8px}
+.katpalkki span{display:block;height:100%;border-radius:4px;background:var(--aksentti)}
+.katpalkki span.o{background:var(--oranssi)}.katpalkki span.y{background:var(--yli)}
+details.lisa{padding:0}
+details.lisa>summary{list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:56px;padding:0 18px;font-weight:800;font-size:16px;cursor:pointer}
+details.lisa>summary::-webkit-details-marker{display:none}
+details.lisa>summary::after{content:"";width:9px;height:9px;border-right:2.2px solid var(--heikko);border-bottom:2.2px solid var(--heikko);transform:rotate(45deg);margin-top:-4px;transition:transform .15s}
+details.lisa[open]>summary::after{transform:rotate(-135deg);margin-top:4px}
+details.lisa>.kortti{margin:0;padding:0 18px 16px;background:none;box-shadow:none}
+details.lisa>.kortti>h2:first-of-type,details.lisa>.kortti>.neule{display:none}
+details.lisa>a{display:block;color:inherit;text-decoration:none;padding:0 18px 16px}
+details.lisa>a>.kortti{margin:0;padding:0;background:none}
+/* ---------- Paikallinen tila (puhelimen oma laskenta): tiliotteen tuonti, luokittelu, PIN ---------- */
+.tiedosto{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+label.nappi{display:block;text-align:center;font-size:17px;font-weight:800;padding:14px;border-radius:14px;cursor:pointer;color:var(--kortti);
+background:linear-gradient(180deg,var(--nappi-yla),var(--aksentti));box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 4px 0 var(--nappi-ala);-webkit-tap-highlight-color:transparent}
+label.nappi:active{transform:translateY(3px);box-shadow:0 1px 0 var(--nappi-ala)}
+label.nappi.kiire,button:disabled{opacity:.6;pointer-events:none}
+.lomake label{display:block;margin-top:12px}
+.lomake select{width:100%;font-size:16px;padding:10px 12px;margin-top:6px;border:0;color:var(--teksti)}
+.lomake input.pieni{margin-top:6px}
+button.linkkinappi{width:auto;background:none;box-shadow:none;color:var(--aksentti);font-weight:700;font-size:15px;padding:12px 0 0}
+button.linkkinappi:active{transform:none;box-shadow:none;opacity:.6}
+</style></head><body><main id="sisalto"><p class="ali">Ladataan…</p></main>
+<nav id="nav">
+<a href="#tanaan" data-s="tanaan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx='12' cy='12' r='8.5'/><path d='M14.8 9.2a3.6 3.6 0 1 0 0 5.6M8 11h4.6M8 13.4h4.6'/></svg>Tänään</a><a href="#kirjaa" data-s="kirjaa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx='12' cy='12' r='8.5'/><path d='M12 8v8M8 12h8'/></svg>Kirjaa</a>
+<a href="#viikot" data-s="viikot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d='M5 20V11M12 20V5M19 20v-6'/></svg>Viikot</a><a href="#kuukausi" data-s="kuukausi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x='4' y='5.5' width='16' height='14.5' rx='3'/><path d='M4 10h16M8.5 3.5v4M15.5 3.5v4'/></svg>Kuukausi</a>
+</nav>
+<script>window.NUUKA_PAIKALLINEN=true</script><script src="puhelin/paikallinen.js"></script>
+<script>
+"use strict";
+// Paikallinen tila: sama sovellus toimii puhelimessa ilman kotikonetta (laskenta Pyodidella, puhelin/paikallinen.js).
+// Lippu asetetaan ennen tätä skriptiä; ilman sitä sovellus puhuu kotikoneen kanssa kuten ennenkin.
+const PAIKALLINEN = !!window.NUUKA_PAIKALLINEN;
+// ---------- tallennus puhelimeen ----------
+const L = {
+  lue(k, oletus){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : oletus; }catch(e){ return oletus; } },
+  kirjoita(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+};
+let tila = L.lue("tila", null);          // viimeisin tilannekuva kotikoneelta
+let jono = L.lue("jono", []);            // kirjaukset, joita ei vielä ole siirretty kotikoneelle
+let poistot = L.lue("poistot", []);      // kotikoneella olevien kirjausten poistot, joita ei vielä siirretty
+let viimeSynk = L.lue("synk", null);
+let tarvitaanKirjautuminen = false, synkKaynnissa = false, viesti = null;
+let valittuKat = null, valittuPaiva = 0, valittuKateinen = false, valittuVk = null;
+let liukuArvo = null;
+let asetusJono = L.lue("asetusJono", []); // asetusmuutokset, joita ei vielä siirretty kotikoneelle
+let harkJono = L.lue("harkJono", []);      // harkintalistan muutokset, joita ei vielä siirretty kotikoneelle
+let harkPv = 7;                            // uuden harkinnan oletusaika
+let saldoJono = L.lue("saldoJono", null);  // puhelimessa annettu saldo, jota ei vielä siirretty kotikoneelle
+const PUSKURI_TAVOITE_KK = 3;                    // arviomittarin €/pv (säilyy näkymien välillä)
+
+// ---------- apufunktiot ----------
+const VKPV = ["su","ma","ti","ke","to","pe","la"];
+function pvmStr(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+function parse(s){ const [y,m,d] = s.split("-").map(Number); return new Date(y, m-1, d); }
+function ym(s){ return s.slice(0,7); }
+function lisaaPv(d, n){ const x = new Date(d); x.setDate(x.getDate()+n); return x; }
+function kuunPaivat(y, m){ return new Date(y, m, 0).getDate(); }
+function eur(x, des){ des = des||0; if (x===null||x===undefined||isNaN(x)) return "–";
+  const s = Math.abs(x).toLocaleString("fi-FI",{minimumFractionDigits:des,maximumFractionDigits:des});
+  return (x < -0.0049 ? "−" : "") + s + " €"; }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function lyhyt(k){ if (!tila) return k; const f = tila.kategoriat.find(x => x[0]===k); return f ? f[1] : k; }
+function uusiId(){ return "p" + Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
+function pvmTeksti(s){ const d = parse(s); return d.getDate()+"."+(d.getMonth()+1)+"."; }
+function aikaTeksti(iso){ if (!iso) return "ei koskaan"; const d = new Date(iso);
+  return VKPV[d.getDay()]+" "+d.getDate()+"."+(d.getMonth()+1)+". klo "+String(d.getHours()).padStart(2,"0")+"."+String(d.getMinutes()).padStart(2,"0"); }
+
+// ---------- laskenta (sama kuin kotikoneen budjetti.py) ----------
+// odottavat asetusmuutokset: viimeisin muutos kustakin (tyyppi, avain)
+function odottavaArvo(tyyppi, avain){
+  let x; (asetusJono || []).forEach(m => { if (m.tyyppi === tyyppi && m.avain.toLowerCase() === avain.toLowerCase()) x = m; });
+  return x;
+}
+// muuttuvien menojen budjetti, kun säästötavoitteen tai varauksen muutos ei vielä ole kotikoneella:
+// budjetti = tulot − kiinteät − säästötavoite − varaus, joten muutos siirtää budjettia saman verran
+function paikallinenKoko(){
+  let koko = tila.koko; const a = tila.asetukset && tila.asetukset.arvot; if (!a) return koko;
+  ["saastotavoite", "varaus"].forEach(k => { const m = odottavaArvo("asetus", k);
+    if (m && m.arvo !== null && m.arvo !== "") koko += (Number(a[k]) || 0) - Number(m.arvo); });
+  return koko;
+}
+// käteislompakko (sama kuin budjetti.lompakko): käteisostot kuluttavat ensin edellisen kuun käteisen, sitten tämän
+// kuun nostot; vain nostot ylittävä osa on uutta kulutusta, joten nosto ja käteisosto lasketaan budjettiin kerran
+function lompakko(nostot, ostot, alku){
+  const vanhasta = Math.min(ostot, alku), uusista = ostot - vanhasta, nostoista = Math.min(uusista, nostot);
+  return {nostoK: nostot > 0 ? (nostot - nostoista) / nostot : 1, ostoK: ostot > 0 ? uusista / ostot : 1,
+          jaljella: Math.round((alku - vanhasta + nostot - nostoista) * 100) / 100};
+}
+function laske(){
+  const nyt = new Date(); const tanaan = pvmStr(nyt); const M = ym(tanaan);
+  const varoitukset = [];
+  const poist = new Set(poistot);
+  let tap = [], koko = paikallinenKoko(), dim;
+  if (tila.kk === M){
+    dim = tila.dim;
+    tap = tila.pankki.map(t => ({pvm:t.pvm, summa:t.summa, kat:t.kat, nosto:!!t.kateinen}))
+      .concat(tila.pika.filter(k => !poist.has(k.id)).map(k => ({pvm:k.pvm, summa:k.summa, kat:k.kat, kateisosto:!!k.kateinen})));
+  } else {
+    dim = kuunPaivat(nyt.getFullYear(), nyt.getMonth()+1);
+    varoitukset.push(typeof PT !== "undefined" && PAIKALLINEN ? PT.uusiKuu(tila.kk_nimi.toLowerCase())
+      : "Uusi kuukausi on alkanut, mutta budjetti on vielä "+tila.kk_nimi.toLowerCase()+"lta. Avaa sovellus kotona kotikoneen ollessa päällä, niin budjetti päivittyy.");
+  }
+  tap = tap.concat(jono.filter(k => ym(k.pvm)===M).map(k => ({pvm:k.pvm, summa:k.summa, kat:k.kategoria, kateisosto:!!k.kateinen})));
+  const s = f => tap.filter(f).reduce((a,t) => a + t.summa, 0);
+  const lomp = lompakko(s(t => t.nosto), s(t => t.kateisosto), tila.kk === M ? (tila.lompakko_alku || 0) : 0);
+  tap.forEach(t => { if (t.nosto) t.summa *= lomp.nostoK; else if (t.kateisosto) t.summa *= lomp.ostoK; });
+  const paiva = nyt.getDate();
+  const kaytetty = s(() => true), ennen = s(t => t.pvm < tanaan), tanaanK = s(t => t.pvm >= tanaan);
+  const paivia = dim - paiva + 1;
+  const pvBudjetti = (koko - ennen) / paivia;
+  // kuun alusta sukanvarteen jäänyt (+) tai ylitetty (−): tasainen tahti eilisiltaan asti − käytetty ennen tätä päivää
+  const saastossa = koko * (paiva - 1) / dim - ennen;
+  const tanaanPv = parse(tanaan);   // keskiyö: kellonaika ei saa vaikuttaa päivien laskuun
+  const ma = lisaaPv(tanaanPv, -((tanaanPv.getDay()+6)%7));
+  const kuunAlku = new Date(nyt.getFullYear(), nyt.getMonth(), 1), kuunLoppu = new Date(nyt.getFullYear(), nyt.getMonth(), dim);
+  const vkAlku = ma < kuunAlku ? kuunAlku : ma; const vkLoppu0 = lisaaPv(ma, 6); const vkLoppu = vkLoppu0 > kuunLoppu ? kuunLoppu : vkLoppu0;
+  const vkA = pvmStr(vkAlku);
+  const ennenVk = s(t => t.pvm < vkA);
+  const vkBudjetti = (koko - ennenVk) / (dim - vkAlku.getDate() + 1) * (Math.round((vkLoppu - vkAlku)/864e5) + 1);
+  const vkKaytetty = s(t => t.pvm >= vkA);
+  // toipumistila (sama kuin budjetti.tilanne): säästötavoite ei enää täyty -> uusi tavoite on kuun nollatulos
+  let toip = null;
+  if (tila.kk === M && koko - ennen < -0.005){
+    const kokoT = koko + tila.tavoite, pv = (kokoT - ennen) / paivia;
+    const vkB = (kokoT - ennenVk) / (dim - vkAlku.getDate() + 1) * (Math.round((vkLoppu - vkAlku)/864e5) + 1);
+    toip = {koko: kokoT, pv, vaje: ennen - koko, tanaanJaljella: pv - tanaanK, vkBudjetti: vkB, vkJaljella: vkB - vkKaytetty, kkJaljella: kokoT - kaytetty};
+  }
+  const vkKat = {}, kkKat = {};
+  tap.forEach(t => { kkKat[t.kat] = (kkKat[t.kat]||0) + t.summa; if (t.pvm >= vkA) vkKat[t.kat] = (vkKat[t.kat]||0) + t.summa; });
+  if (tila.tiliote_pvm){ const ika = Math.round((parse(tanaan) - parse(tila.tiliote_pvm))/864e5);
+    if (ika > 7 && tila.kk === M) varoitukset.push(typeof PT !== "undefined" && PAIKALLINEN ? PT.vanhaTiliote(pvmTeksti(tila.tiliote_pvm))
+      : "Viimeisin tiliote "+pvmTeksti(tila.tiliote_pvm)+" – lisää uusi kotikoneelle, niin luku tarkentuu."); }
+  return {toip, lompakko: lomp.jaljella, tanaan, nyt, dim, paivia, koko, kaytetty, saastossa, kkJaljella: koko - kaytetty, pvBudjetti, tanaanK, tanaanJaljella: pvBudjetti - tanaanK,
+          vkBudjetti, vkKaytetty, vkJaljella: vkBudjetti - vkKaytetty, vkKat, kkKat, varoitukset};
+}
+
+// harkintalista: kotikoneen lista + puhelimen muutokset (uusin muutos voittaa, sama sääntö kuin budjetti.synkronoi_harkinta)
+function yhdistaHarkinta(palvelin, jono){
+  const m = {};
+  (palvelin || []).concat(jono || []).forEach(x => { if (!m[x.id] || (x.muutettu || "") > (m[x.id].muutettu || "")) m[x.id] = x; });
+  return Object.values(m).filter(x => x.tila !== "poistettu").sort((a, b) => b.lisatty.localeCompare(a.lisatty) || b.id.localeCompare(a.id));
+}
+function harkintaLaskelma(x, tanaan, edPv, tuottoPct){
+  const paattyy = pvmStr(lisaaPv(parse(x.lisatty), x.harkinta_pv));
+  const jaljella = Math.round((parse(paattyy) - parse(tanaan)) / 864e5);
+  return {paattyy, jaljella, valmis: jaljella <= 0,
+          paivia: edPv > 0 ? x.summa / edPv : null,
+          v10: x.summa * Math.pow(1 + (tuottoPct || 0) / 100, 10)};
+}
+
+// hinta työtunteina: nettotuntipalkka asetuksista (tuntipalkka × (1 − vero)); null, jos tuntipalkkaa ei ole annettu
+function tyotunnit(summa){
+  const a = tila.asetukset; if (!a || !a.tuntipalkka) return null;
+  const netto = a.tuntipalkka * (1 - (a.veroprosentti || 0) / 100);
+  return netto > 0 ? summa / netto : null;
+}
+function tuntiTeksti(summa){ const h = tyotunnit(summa); return h === null ? "" : (h < 10 ? h.toFixed(1).replace(".", ",") : Math.round(h)) + " h töitä"; }
+
+// tulevaisuuslaskuri (sama kaava kuin kuluanalyysi.tulevaisuus): korko kuukausittain
+function tulevaisuus(alku, kk, tuottoPct, vuodet){
+  const n = Math.round(vuodet * 12), r = Math.pow(1 + tuottoPct / 100, 1 / 12) - 1, kasvu = Math.pow(1 + r, n);
+  return [alku * kasvu + (r ? kk * (kasvu - 1) / r : kk * n), alku + kk * n];
+}
+
+// kategoriarajat (sama kuin kuluanalyysi.rajatilanne): kkKat = tämän kuun muuttuvat menot kategorioittain
+const VAROITUSRAJA = 0.8;
+function rajatilanne(kkKat, rajat, paiva, dim){
+  const jarj = {yli:0, varoitus:1, ok:2};
+  return Object.entries(rajat || {}).map(([kat, raja]) => {
+    const k = Math.round((kkKat[kat] || 0) * 100) / 100, tahti = paiva ? k / paiva * dim : 0, jaljella = raja - k;
+    const tila = k > raja + 0.005 ? "yli" : (k >= VAROITUSRAJA * raja || (paiva >= 5 && tahti > raja * 1.05)) ? "varoitus" : "ok";
+    return {kategoria: kat, raja, kaytetty: k, osuus: k / raja, jaljella: Math.round(jaljella*100)/100,
+            pv_jaljella: Math.round(Math.max(0, jaljella) / (dim - paiva + 1) * 100) / 100, tahti: Math.round(tahti*100)/100, tila};
+  }).sort((a, b) => (jarj[a.tila] - jarj[b.tila]) || (b.osuus - a.osuus));
+}
+
+// ---------- synkronointi kotikoneen kanssa ----------
+// Kotinäytön sovellus pysyy iPhonen muistissa päiviä, jolloin sivua ei ladata uudelleen eikä uusi versio tule perille.
+// Kotikone kertoo oman versionsa tilannekuvassa (tila.versio); jos se on uudempi kuin tämä sivu, sivu ladataan kerran.
+const SOVELLUSVERSIO = 28;
+function tarkistaVersio(){
+  if (!tila || !tila.versio || tila.versio <= SOVELLUSVERSIO || kirjoittaa()) return;
+  let yritetty = null; try { yritetty = sessionStorage.getItem("ladattuVersio"); } catch(e){}
+  if (String(tila.versio) === yritetty) return;                       // jo yritetty tässä istunnossa: ei latauskierrettä
+  try { sessionStorage.setItem("ladattuVersio", String(tila.versio)); } catch(e){}
+  const lataa = () => location.reload();
+  if (navigator.serviceWorker && navigator.serviceWorker.getRegistration)
+    navigator.serviceWorker.getRegistration().then(r => r ? r.update() : null).catch(() => null).then(lataa);
+  else lataa();
+}
+async function haku(url, asetukset, ms){
+  if (PAIKALLINEN){
+    if (!window.paikallinenHaku) throw new Error("Laskentaa ei löytynyt – avaa sovellus uudelleen.");
+    return window.paikallinenHaku(url, asetukset);   // ei aikarajaa tässä: paikallinen.js huolehtii siitä
+  }
+  const ac = new AbortController(); const t = setTimeout(() => ac.abort(), ms||10000);
+  try { return await fetch(url, Object.assign({signal: ac.signal, credentials:"same-origin", cache:"no-store"}, asetukset||{})); }
+  finally { clearTimeout(t); }
+}
+async function synkronoi(nayta){
+  if (PAIKALLINEN && pinTila !== "ok") return;          // lukittu: ei laskentaa ennen PIN-koodia
+  if (synkKaynnissa){ if (PAIKALLINEN) synkUudelleen = true; return; }   // paikallinen: jonoon tulleet heti perään
+  synkKaynnissa = true; if (nayta) { viesti = PAIKALLINEN ? PT.lasketaan : "Synkronoidaan…"; piirra(); }
+  try {
+    const lahetettavat = jono.slice(), poistettavat = poistot.slice(), harkLahetetyt = harkJono.slice(), asLahetetyt = asetusJono.slice();
+    const r = await haku("/api/synkronoi", {method:"POST", headers:{"Content-Type":"application/json","X-Saasto":"1"},
+      body: JSON.stringify({lisaa: lahetettavat, poista: poistettavat, saldo: saldoJono, harkinta: harkLahetetyt, asetukset: asLahetetyt})});
+    if (r.status === 401){ tarvitaanKirjautuminen = true; viesti = null; return; }
+    if (!r.ok){ const v = await r.json().catch(() => ({})); throw Object.assign(new Error("palvelin " + r.status + (v.virhe ? ": " + v.virhe : "")), {virhe: v.virhe || "tila " + r.status}); }
+    const vast = await r.json();
+    const lisatty = new Set(vast.lisatty || []), poistettu = new Set(vast.poistettu || []);
+    jono = jono.filter(k => !lisatty.has(k.id)); poistot = poistot.filter(id => !poistettu.has(id));
+    L.kirjoita("jono", jono); L.kirjoita("poistot", poistot);
+    if (Array.isArray(vast.harkinta)){ const ok = new Set(vast.harkinta);
+      harkJono = harkJono.filter(x => !(ok.has(x.id) && harkLahetetyt.includes(x))); L.kirjoita("harkJono", harkJono); }
+    if (Array.isArray(vast.asetukset)){ const ok = new Set(vast.asetukset);
+      asetusJono = asetusJono.filter(x => !(ok.has(x.id) && asLahetetyt.includes(x))); L.kirjoita("asetusJono", asetusJono); }
+    saldoJono = null; L.kirjoita("saldoJono", null);
+    if (vast.tila && vast.tila.ok){ tila = vast.tila; L.kirjoita("tila", tila); tyhja = false; }
+    else if (PAIKALLINEN && vast.tila && vast.tila.ok === false){   // ei tiliotteita
+      // Puhelimessa oli tiedot, laskennassa ei: iOS on todennäköisesti tyhjentänyt tallennustilan. Viimeisin tilannekuva
+      // jätetään näkyviin (himmennettynä, huomion kanssa), kunnes tiliote tuodaan uudelleen.
+      if (tila) tyhjentynyt = true; else tyhja = true; }
+    tarkistaVersio();
+    viimeSynk = new Date().toISOString(); L.kirjoita("synk", viimeSynk);
+    tarvitaanKirjautuminen = false;
+    if (nayta) viesti = PAIKALLINEN ? null : "Synkronoitu kotikoneen kanssa.";   // taustasynkronointi ei pyyhi tallennusviestiä
+    if (PAIKALLINEN && !luokittelu && tila && !tyhjentynyt) paivitaLuokittelu();
+  } catch(e){
+    if (PAIKALLINEN){ if (nayta || !tila) viesti = virheTekstiPaikallinen(e); }
+    else if (nayta) viesti = /palvelin/.test(e.message) ? `Kotikoneen sovellus vastasi virheellä (${e.message}). Katso loki: Nuuka-valikko → 3.`
+      : "Kotikone ei ole tavoitettavissa. Kirjaukset tallessa puhelimessa ja siirtyvät myöhemmin.";
+  } finally { synkKaynnissa = false; if (nayta) piirra(); else piirraTaustalla();
+    if (synkUudelleen){ synkUudelleen = false; setTimeout(() => synkronoi(false), 0); } }
+}
+async function kirjaudu(pin){
+  if (PAIKALLINEN) return kirjauduPaikallinen(pin);
+  try {
+    const r = await haku("/api/kirjaudu", {method:"POST", headers:{"Content-Type":"application/json","X-Saasto":"1"}, body: JSON.stringify({pin})});
+    const v = await r.json().catch(() => ({}));
+    if (r.ok){ tarvitaanKirjautuminen = false; viesti = null; await synkronoi(false); }
+    else { viesti = v.virhe || "Kirjautuminen epäonnistui."; piirra(); }
+  } catch(e){ viesti = "Kotikone ei ole tavoitettavissa. Kirjautuminen onnistuu kotiverkossa, kun sovellus on kotikoneella käynnissä."; piirra(); }
+}
+
+// ---------- kirjaukset ----------
+function lisaaKirjaus(summa, kat, selite, paivaSiirto, kateinen){
+  const nyt = new Date(); const pvm = pvmStr(lisaaPv(nyt, -paivaSiirto));
+  jono.push({id: uusiId(), pvm, aika: String(nyt.getHours()).padStart(2,"0")+":"+String(nyt.getMinutes()).padStart(2,"0"),
+             summa: Math.round(summa*100)/100, kategoria: kat, selite: selite.slice(0,60), kateinen: !!kateinen});
+  L.kirjoita("jono", jono);
+}
+function poistaKirjaus(id){
+  if (jono.some(k => k.id === id)){ jono = jono.filter(k => k.id !== id); L.kirjoita("jono", jono); }
+  else if (!poistot.includes(id)){ poistot.push(id); L.kirjoita("poistot", poistot); }
+  viesti = "Kirjaus poistettu."; piirra(); synkronoi(false);
+}
+
+// ---------- näkymät ----------
+function tilaRivi(){
+  if (PAIKALLINEN) return tilaRiviPaikallinen();
+  const odottaa = jono.length + poistot.length + harkJono.length + asetusJono.length;
+  return `<div class="tila"><span>Päivitetty kotikoneelta ${esc(aikaTeksti(tila.luotu))}${odottaa ? ` · ${odottaa} muutos${odottaa>1?"ta":""} odottaa siirtoa` : ""}</span>
+    <button onclick="synkronoi(true)">Synkronoi</button></div>`;
+}
+function kirjauslomake(){
+  if (!valittuKat) valittuKat = tila.kategoriat[0][0];
+  return `<form onsubmit="return tallenna(event)" autocomplete="off">
+    <input id="summa" type="text" inputmode="decimal" placeholder="0,00 €" aria-label="Summa euroina">
+    <div class="chipit">${tila.kategoriat.map(([k,l]) => `<button type="button" class="${k===valittuKat?"valittu":""}" onclick="valitseKat(this.dataset.k)" data-k="${esc(k)}">${esc(l)}</button>`).join("")}</div>
+    <div id="rajavihje" class="ali" aria-live="polite">${rajavihje(valittuKat)}</div>
+    <input id="selite" class="pieni" type="text" placeholder="Selite (vapaaehtoinen)" maxlength="60">
+    <div class="paiva pv">${["Tänään","Eilen","Toissap."].map((t,i) => `<button type="button" class="${i===valittuPaiva?"valittu":""}" onclick="valitsePaiva(${i})">${t}</button>`).join("")}</div>
+    <div class="paiva maksu">${(() => { const lom = laske().lompakko; return [["Kortti", false], ["Käteinen" + (lom > 0.5 ? " · " + eur(lom) : ""), true]]
+      .map(([n, k]) => `<button type="button" class="${k===valittuKateinen?"valittu":""}" onclick="valitseMaksu(${k})">${n}</button>`).join(""); })()}</div>
+    <div style="height:12px"></div><button type="submit">Kirjaa ostos</button></form>`;
+}
+// Tänään-kortin luvut. Toipumistila: kun säästötavoite ei enää täyty, luvut näytetään uutta tavoitetta (kuun
+// nollatulos) vasten, jotta päivän luku ohjaa edelleen – miinusmerkkinen budjetti ei ohjaa mihinkään.
+// Tänään-kortti: aina sama tuttu päiväbudjettinäkymä. Toipumistilassa (säästötavoite ei enää täyty) luvut lasketaan
+// ilman säästötavoitetta, jotta päivän luku ohjaa edelleen; jos sekin on jo ylitetty, päiväbudjetti on 0 € ja
+// alla kerrotaan kuun paras mahdollinen tulos.
+// Tänään-kortti: aina sama asettelu. Iso luku musteella (miinus tummanpunaisella), tilanne pienellä merkillä,
+// kuun budjetti sukanvarsimittarina (20 silmukkaa; reunustettu = tämä päivä). Toipumistilassa luvut ilman
+// säästötavoitetta; jos sekin on käytetty, päiväbudjetti on 0 € ja vaje näkyy Kuukautta jäljellä -laatikossa.
+function paakortti(t, pros){
+  const T = t.toip, syva = T && (T.pv <= 0 || T.kkJaljella < 0);
+  const pv = !T ? t.pvBudjetti : syva ? 0 : T.pv;
+  const tanaanJ = pv - t.tanaanK;
+  const [vkJ, vkB, kkJ] = T ? [T.vkJaljella, T.vkBudjetti, T.kkJaljella] : [t.vkJaljella, t.vkBudjetti, t.kkJaljella];
+  const p = T ? (T.koko > 0 ? 100 * t.kaytetty / T.koko : 100) : pros;
+  const kulunut = 100 * (t.nyt.getDate() - 1) / t.dim;
+  const chip = syva ? `<span class="chip yli">Kuukausi ${eur(-T.kkJaljella)} yli</span>`
+    : T ? `<span class="chip huom">Ilman säästötavoitetta</span>`
+    : t.saastossa >= 0.5 ? `<span class="chip">+${eur(t.saastossa)} sukanvarressa</span>`
+    : t.saastossa <= -0.5 ? `<span class="chip huom">${eur(-t.saastossa)} jäljessä</span>`
+    : `<span class="chip">Tahdissa</span>`;
+  const taysi = Math.max(0, Math.min(20, Math.round(p / 5))), nytI = Math.min(19, Math.floor(kulunut / 5));
+  const luokka = p > 100.5 ? "y" : p > kulunut + 5 ? "o" : "t";
+  const silmukat = Array.from({length: 20}, (_, i) => `<i class="${i < taysi ? luokka : ""}${i === nytI ? " nyt" : ""}"></i>`).join("");
+  const kk = t.nyt.getMonth() + 1;
+  const huomio = !T ? "" : syva
+    ? `<p class="ali" style="margin:10px 0 0">Kuun budjetti on käytetty, myös ilman säästötavoitetta. Jokainen käyttämättä jäänyt euro pienentää miinusta.</p>`
+    : `<p class="ali" style="margin:10px 0 0">Säästötavoite (${eur(tila.tavoite)}) ei enää täyty tässä kuussa, joten päiväbudjetti on laskettu ilman sitä.</p>`;
+  return `<div class="kortti paa">
+    <div class="neule" aria-hidden="true"></div>
+    <div class="otsakerivi"><span class="ali" style="font-weight:700">Tänään jäljellä</span>${chip}</div>
+    <div class="iso${tanaanJ < -0.005 ? " miinus" : ""}">${eur(tanaanJ).replace(/ €$/, "")}<small>€</small></div>
+    <div class="ali">Päiväbudjetti ${eur(pv,2)}${T ? " (ilman säästötavoitetta)" : ""}${t.tanaanK ? ` · käytetty tänään ${eur(t.tanaanK,2)}` : ""}</div>
+    ${huomio}
+    <div style="margin-top:16px">
+      <div class="varsiotsikko"><span>Kuun budjetista käytetty</span><span${p > 100.5 ? ` style="color:var(--yli-teksti)"` : ""}>${Math.round(p)} %</span></div>
+      <div class="varsi" role="img" aria-label="Kuun budjetista käytetty ${Math.round(p)} prosenttia, kuukaudesta kulunut ${Math.round(kulunut)} prosenttia">${silmukat}</div>
+      <div class="varsiala"><span>1.${kk}.</span><span>kuukaudesta kulunut ${Math.round(kulunut)} %</span><span>${t.dim}.${kk}.</span></div>
+    </div>
+  </div>
+  <div class="laatikot">
+    <div class="laatikko"><span class="ali" style="font-weight:700">Viikkoa jäljellä</span><b class="${vkJ<0?"miinus":""}">${eur(vkJ)}</b>
+      <span class="ali">${eur(t.vkKaytetty)} käytetty ${eur(vkB)}:sta</span></div>
+    <div class="laatikko"><span class="ali" style="font-weight:700">Kuukautta jäljellä</span><b class="${kkJ<0?"miinus":""}">${eur(kkJ)}</b>
+      <span class="ali">${t.paivia} päivälle</span></div>
+  </div>`;
+}
+function nakymaTanaan(){
+  const t = laske();
+  const pros = t.koko > 0 ? 100 * t.kaytetty / t.koko : 100;
+  return `<div class="brandi"><div class="nimi">${LOGO}Nuuka</div>
+    <div class="pvm">${VKPV[t.nyt.getDay()].replace(/^./, c=>c.toUpperCase())} ${t.nyt.getDate()}.${t.nyt.getMonth()+1}. · ${esc(tila.kk_nimi)}</div>
+    <a href="#asetukset" class="ratas" aria-label="Asetukset">${RATAS}</a></div>
+  ${t.varoitukset.concat(PAIKALLINEN ? tuntemattomatHuomioPaikallinen() : []).map(v => `<div class="varoitus">${esc(v)}</div>`).join("")}
+  ${(tila.virheet || []).length ? PAIKALLINEN ? virheetPaikallinen(tila.virheet) : `<div class="varoitus">Kotikone ei saanut laskettua kaikkea (${tila.virheet.map(esc).join("; ")}). Päiväbudjetti toimii; tarkempi syy lokissa (Nuuka-valikko → 3).</div>` : ""}
+  ${viesti ? `<div class="ilmoitus">${esc(viesti)}</div>` : ""}
+  ${paakortti(t, pros)}
+  ${tilaRivi()}
+  ${tuntikysely(t)}
+  ${vuosikortti(true)}
+  ${viikkokortti(true)}
+  ${kuunPaatosKortti(true)}
+  ${vuotokortti(true)}
+  ${rajakortti(t, true)}
+  ${harkintaTanaan()}
+  ${tavoiteTanaan(t)}
+  <p class="ali">Päiväbudjetti on muuttuviin menoihin (ruoka, ravintolat, liikenne…). Vuokra, puhelin, tilaukset ja ${eur(tila.tavoite)} säästötavoite on jo vähennetty.</p>
+  <a href="#kirjaa" class="kirjaa-fab"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Kirjaa ostos</a>`;
+}
+function nakymaKirjaa(){
+  const poist = new Set(poistot);
+  const omat = jono.map(k => Object.assign({}, k, {kat:k.kategoria, tilaT: PAIKALLINEN ? PT.odottaa : "odottaa siirtoa kotikoneelle", voiPoistaa:true}))
+    .concat(tila.viimeiset.filter(k => !poist.has(k.id)).map(k => Object.assign({}, k,
+      {tilaT: k.tasmatty ? "täsmätty tiliotteeseen" : "odottaa tiliotetta", voiPoistaa: !k.tasmatty})))
+    .sort((a,b) => (b.pvm+b.aika).localeCompare(a.pvm+a.aika)).slice(0, 25);
+  return `<h1>Kirjaa ostos</h1>${viesti ? `<div class="ilmoitus">${esc(viesti)}</div>` : ""}
+  <div class="kortti">${kirjauslomake()}</div>
+  ${harkintakortti()}
+  <div class="kortti"><h2>Viimeisimmät pikakirjaukset</h2>
+  ${omat.length ? omat.map(k => `<div class="rivi"><span>${pvmTeksti(k.pvm)} ${esc(k.selite || lyhyt(k.kat))}<br><span class="pieni-teksti">${esc(lyhyt(k.kat))} · ${k.kateinen ? "käteinen" : k.tilaT}</span></span>
+    <span class="oikea">${eur(k.summa,2)}${k.voiPoistaa ? `<button class="poista" onclick="if(confirm('Poistetaanko kirjaus?'))poistaKirjaus('${esc(k.id)}')">Poista</button>` : ""}</span></div>`).join("")
+    : `<p class="ali">Ei vielä kirjauksia. Kirjaa ostos heti maksamisen jälkeen.</p>`}
+  </div>
+  ${PAIKALLINEN ? luokittelukortti() + tuontikortti() : ""}
+  <p class="ali">${PAIKALLINEN ? PT.kirjaaOhje : "Kirjaukset tallentuvat puhelimeen heti ja siirtyvät kotikoneelle, kun olet kotiverkossa. Kun ostos näkyy tiliotteella, kirjaus yhdistyy siihen eikä sitä lasketa kahdesti. Käteisostos vähennetään käteisnostoistasi, joten sekään ei tule kahdesti."}</p>`;
+}
+function nakymaViikot(){
+  const t = laske();
+  const vk = tila.viikot.map(w => Object.assign({}, w, {kat: Object.fromEntries(w.kat), yht: w.yht}));
+  const poist = new Set(poistot);
+  tila.pika.filter(k => poist.has(k.id)).forEach(k => { const w = vk.find(w => w.alku <= k.pvm && k.pvm <= w.loppu); if (w){ w.yht -= k.summa; w.kat[k.kat] = (w.kat[k.kat]||0) - k.summa; } });
+  jono.filter(k => !k.kateinen).forEach(k => { const w = vk.find(w => w.alku <= k.pvm && k.pvm <= w.loppu); if (w){ w.yht += k.summa; w.kat[k.kategoria] = (w.kat[k.kategoria]||0) + k.summa; } });
+  const tahti = Math.max(0, t.toip ? t.toip.pv : t.pvBudjetti);
+  // pylväät vanhimmasta uusimpaan; valittu viikko näytetään pylväiden alla (oletuksena kuluva)
+  const jarj = vk.slice().reverse(), n = jarj.length;
+  const vi = Math.min(Math.max(0, valittuVk === null ? n - 1 : valittuVk), n - 1), w = jarj[vi];
+  const vkRaja = tahti * 7, max = Math.max(vkRaja, ...jarj.map(x => x.yht), 1) * 1.1;
+  const pylvaat = jarj.map((x, i) => { const kesken = x.loppu >= t.tanaan;
+    return `<button type="button" onclick="valitseVk(${i})" aria-label="Viikko ${pvmTeksti(x.alku)}: ${eur(x.yht)}" aria-pressed="${i === vi}"
+      class="${kesken ? "k" : x.yht > vkRaja ? "o" : ""}${i === vi ? " val" : ""}" style="height:${Math.max(4, Math.round(x.yht / max * 100))}%"></button>`; }).join("");
+  const paivia = Math.min(7, Math.round((parse(t.tanaan) - parse(w.alku))/864e5) + 1), pv = w.yht / Math.max(1, paivia);
+  const kesken = w.loppu >= t.tanaan;
+  const kat = Object.entries(w.kat).filter(x => x[1] > 0.004).sort((a,b) => b[1]-a[1]).slice(0,4);
+  return `<h1>Viikot</h1>
+  <div class="kortti paa">
+    <div class="ali" style="font-weight:700">Viikko ${pvmTeksti(w.alku)}–${pvmTeksti(w.loppu)}${kesken ? " · kesken" : ""}</div>
+    <div class="otsakerivi" style="align-items:baseline;justify-content:flex-start;gap:10px">
+      <span class="keski" style="font-weight:900;letter-spacing:-.02em">${eur(w.yht)}</span>
+      <span class="chip${pv <= tahti ? "" : " huom"}">${pv <= tahti ? "tavoitetahdissa" : "yli tahdin " + eur(pv - tahti) + "/pv"}</span></div>
+    <div class="vkpylvaat" role="group" aria-label="Arjen menot viikoittain">${pylvaat}
+      <div class="raja" style="bottom:${Math.round(vkRaja / max * 100)}%"></div></div>
+    <div class="vknimet">${jarj.map(x => `<span>${esc(pvmTeksti(x.alku))}</span>`).join("")}</div>
+    <p class="ali" style="margin:10px 0 0">Katkoviiva: tavoitetahti ${eur(vkRaja)}/vk${t.toip ? " (ilman säästötavoitetta)" : ""}. Aiemmin keskimäärin ${eur(tila.ed_pv * 7)}/vk.</p>
+    ${kat.length ? `<div style="margin-top:10px">${kat.map(([k,v]) => `<div class="rivi pieni"><span>${esc(k)}</span><span>${eur(v,2)}</span></div>`).join("")}</div>` : ""}
+  </div>
+  ${viikkokortti(false)}`;
+}
+function kaavio(t){
+  // muuttuvien menojen kertymä: toteutunut, ennuste (80 % väli) ja tavoitepolku
+  const M = ym(t.tanaan), dim = t.dim, paiva = t.nyt.getDate();
+  const tap = [];
+  if (tila.kk === M){
+    const poist = new Set(poistot);
+    tila.pankki.forEach(x => tap.push(x)); tila.pika.filter(k => !poist.has(k.id)).forEach(x => tap.push(x));
+  }
+  jono.filter(k => ym(k.pvm) === M).forEach(k => tap.push({pvm:k.pvm, summa:k.summa}));
+  const paivittain = new Array(dim + 1).fill(0);
+  tap.forEach(x => { const d = Number(x.pvm.slice(8,10)); if (x.pvm.slice(0,7) === M && d >= 1 && d <= dim) paivittain[d] += x.summa; });
+  const tot = [0]; for (let d = 1; d <= dim; d++) tot[d] = tot[d-1] + paivittain[d];
+  const nyt = tot[paiva];
+  // ennuste: polun kertymien erotus tästä päivästä eteenpäin
+  const pol = {}; (tila.kk === M ? (tila.polku || []) : []).forEach(p => pol[Number(p[0].slice(8,10))] = p);
+  let pohja = [0,0,0]; for (let d = 1; d <= paiva; d++) if (pol[d]) pohja = [pol[d][1], pol[d][2], pol[d][3]];
+  const enn = {}; let onEnn = false;
+  for (let d = paiva + 1; d <= dim; d++) if (pol[d]){ onEnn = true;
+    enn[d] = [nyt + Math.max(0, pol[d][1]-pohja[0]), nyt + Math.max(0, pol[d][2]-pohja[1]), nyt + Math.max(0, pol[d][3]-pohja[2])]; }
+  const loppuEnn = onEnn ? enn[dim][0] : null;
+  const ymax = Math.max(t.koko, nyt, onEnn ? enn[dim][2] : 0, 10) * 1.08;
+  const W = 340, H = 210, vas = 44, oik = 8, yla = 10, ala = 24;
+  const X = d => vas + (W - vas - oik) * d / dim, Y = v => yla + (H - yla - ala) * (1 - v / ymax);
+  const viiva = pts => pts.map((p,i) => (i ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1)).join(" ");
+  let g = "";
+  const askel = [100,200,250,500,1000,2000].find(a => ymax / a <= 5) || 5000;
+  for (let v = 0; v <= ymax; v += askel) g += `<line x1="${vas}" x2="${W-oik}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--raja)"/><text x="${vas-4}" y="${Y(v)+3}" text-anchor="end">${v.toLocaleString("fi-FI")} €</text>`;
+  [1, 8, 15, 22, dim].forEach(d => g += `<text x="${X(d)}" y="${H-8}" text-anchor="middle">${d}.</text>`);
+  g += `<line x1="${X(paiva)}" x2="${X(paiva)}" y1="${yla}" y2="${H-ala}" stroke="var(--heikko)" stroke-dasharray="2 3"/><text x="${X(paiva)+3}" y="${yla+9}">tänään</text>`;
+  if (onEnn){
+    const ds = Object.keys(enn).map(Number).sort((a,b) => a-b);
+    const yl = [[paiva, nyt]].concat(ds.map(d => [d, enn[d][2]])), al = ds.map(d => [d, enn[d][1]]).reverse().concat([[paiva, nyt]]);
+    g += `<path d="${viiva(yl)} ${viiva(al).replace(/^M/, "L")} Z" fill="var(--ennuste-bg)" stroke="none"/>`;
+    g += `<path d="${viiva([[paiva, nyt]].concat(ds.map(d => [d, enn[d][0]])))}" fill="none" stroke="var(--ennuste)" stroke-width="2.5" stroke-dasharray="6 4"/>`;
+  }
+  g += `<path d="${viiva([[0,0],[dim, t.koko]])}" fill="none" stroke="var(--vihr)" stroke-width="2" stroke-dasharray="3 3"/>`;
+  g += `<path d="${viiva(tot.slice(0, paiva+1).map((v,d) => [d, v]))}" fill="none" stroke="var(--aksentti)" stroke-width="3"/>`;
+  const sallittu = t.koko - nyt, paivia = dim - paiva + 1;
+  const yli = onEnn ? loppuEnn - t.koko : null;
+  return `<div class="kortti"><h2>Kulut ja ennuste – muuttuvat menot</h2>
+    <svg class="kaavio" viewBox="0 0 ${W} ${H}" role="img" aria-label="Muuttuvien menojen kertymä, ennuste ja tavoitepolku">${g}</svg>
+    <div class="selite"><span><i style="border-color:var(--aksentti)"></i>Toteutunut ${eur(nyt)}</span>
+      ${onEnn ? `<span><i style="border-color:var(--ennuste);border-top-style:dashed"></i>Ennuste ${eur(loppuEnn)}</span>` : ""}
+      <span><i style="border-color:var(--vihr);border-top-style:dotted"></i>Budjetti ${eur(t.koko)}</span></div>
+    <div class="rivi" style="margin-top:10px"><span>Ideaali loppukuulle</span><span><b>${eur(Math.max(0, sallittu))}</b> · ${eur(Math.max(0, sallittu)/paivia, 2)}/pv</span></div>
+    ${onEnn ? `<div class="rivi"><span>Ennuste loppukuulle</span><span>${eur(loppuEnn - nyt)} · ${eur((loppuEnn - nyt)/Math.max(1, dim - paiva), 2)}/pv</span></div>
+    ${tila.ennuste && tila.kk === M ? `<div class="rivi"><span>Ennustettu kuun tulos</span><span><b class="${tila.ennuste.tulos<0?"miinus":"plus"}">${eur(tila.ennuste.tulos)}</b> <span class="pieni-teksti">(${eur(tila.ennuste.ala)} … ${eur(tila.ennuste.yla)})</span></span></div>` : ""}
+    <p class="ali">${yli > 0 ? `Nykyisellä tahdilla muuttuvat menot ylittävät budjetin noin <b class="miinus">${eur(yli)}</b>.`
+      : `Ennusteen mukaan muuttuvat menot alittavat budjetin noin ${eur(-yli)}.`}
+      Vihreä viiva = budjetti; varjostettu alue = todennäköinen vaihteluväli (80 %).</p>` : `<p class="ali">Vihreä viiva = budjetti, jolla säästötavoite (${eur(tila.tavoite)}) toteutuu.</p>`}
+  </div>`;
+}
+// Toissijaiset kortit taitettaviksi: otsikko näkyy, sisältö aukeaa napautuksella (Kuukausi-näkymä ei venähdä).
+function lisa(html){
+  if (!html) return "";
+  const m = /<h2>([\s\S]*?)<\/h2>/.exec(html);
+  if (!m) return html;
+  const otsikko = m[1].replace(/<[^>]*>/g, "").trim();
+  return `<details class="kortti lisa" data-lisa="${esc(otsikko)}"${avoimet.has(otsikko) ? " open" : ""}><summary>${otsikko}</summary>${html}</details>`;
+}
+// avatut osiot pysyvät auki, vaikka taustasynkronointi piirtää näkymän uudelleen
+const avoimet = new Set();
+document.addEventListener("toggle", e => { const d = e.target; if (d.dataset && d.dataset.lisa !== undefined){
+  if (d.open) avoimet.add(d.dataset.lisa); else avoimet.delete(d.dataset.lisa); } }, true);
+function nakymaKuukausi(){
+  const t = laske();
+  const kaikki = Array.from(new Set(Object.keys(tila.jako).concat(Object.keys(t.kkKat))));
+  const rivit = kaikki.map(k => [k, t.kkKat[k]||0, tila.jako[k]||0]).sort((a,b) => Math.max(b[1],b[2]) - Math.max(a[1],a[2]));
+  return `<h1>${esc(tila.kk_nimi)}</h1>
+  ${arviomittari(t).replace('<div class="kortti">', '<div class="kortti paa"><div class="neule" aria-hidden="true"></div>')}
+  ${kaavio(t)}
+  <div class="kortti"><h2>Budjetti</h2>
+    ${(tila.budjettirivit || [["Odotetut tulot", tila.tulot], ["− Kiinteät menot", -tila.kiinteat], ["− Säästötavoite", -tila.tavoite]])
+      .map(([n, v]) => `<div class="rivi"><span>${esc(n)}</span><span>${eur(v,2)}</span></div>`).join("")}
+    <div class="rivi"><span><b>Muuttuviin menoihin</b></span><span><b>${eur(t.koko,2)}</b></span></div>
+    <div class="rivi"><span>Käytetty</span><span>${eur(t.kaytetty,2)}</span></div>
+    <div class="rivi"><span><b>Jäljellä</b></span><span><b class="${t.kkJaljella<0?"miinus":"plus"}">${eur(t.kkJaljella,2)}</b></span></div>
+  </div>
+  ${rajakortti(t, false)}
+  <div class="kortti"><h2>Kategoriat</h2>
+    ${rivit.map(([k,v,b]) => { const o = b > 0 ? v / b : (v > 0 ? 2 : 0);
+      return `<div class="rivi" style="border:0;padding-bottom:0"><span>${esc(k)}</span><span><b class="${v > b + 0.5 ? "miinus" : ""}">${eur(v)}</b> <span class="ali">/ ${eur(b)}</span></span></div>
+      <div class="katpalkki"><span class="${o > 1 ? "y" : o >= 0.8 ? "o" : ""}" style="width:${Math.round(Math.min(1, o) * 100)}%"></span></div>`; }).join("")}
+    <p class="ali">Suunniteltu jako perustuu aiempien kuukausien kulutukseen.</p></div>
+  ${lisa(kuunPaatosKortti(false))}
+  ${lisa(varallisuuskortti())}
+  ${lisa(tavoitekortti())}
+  ${lisa(vuotokortti(false))}
+  ${lisa(puskurikortti())}
+  ${lisa(vuosimenokortti())}
+  ${lisa(tila.sijoitukset ? tulevaisuuskortti() : "")}
+  ${lisa(vuosikortti(false))}
+  <p class="ali" style="text-align:center"><a href="#asetukset">Muuta säästötavoitetta, rajoja ja tavoitteita → Asetukset</a></p>
+  ${versioRivi()}`;
+}
+// Varallisuus: tilit + sijoitukset − opintolaina yhdessä kortissa (korvaa erillisen Sijoitukset-kortin)
+function varallisuusPylvaat(h){
+  if (!h || h.length < 2) return "";
+  const L = 300, K = 84, yla = 4, ala = 16, lev = L / h.length;
+  const max = Math.max(0, ...h.map(x => x.netto)), min = Math.min(0, ...h.map(x => x.netto)), vali = (max - min) || 1;
+  const y = v => yla + (max - v) / vali * (K - yla - ala), nolla = y(0);
+  return `<svg class="pylvaat" viewBox="0 0 ${L} ${K}" role="img" aria-label="Nettovarallisuus kuukausittain">
+    ${h.map((x, i) => { const yy = y(x.netto);
+      return `<rect x="${i*lev+lev*0.18}" y="${Math.min(yy, nolla)}" width="${lev*0.64}" height="${Math.max(1, Math.abs(yy - nolla))}" rx="2"
+        fill="${x.netto >= 0 ? "var(--vihr)" : "var(--pun)"}"><title>${esc(kkNimi(x.kk))}: ${eur(x.netto)}</title></rect>
+        <text x="${i*lev+lev/2}" y="${K-3}" text-anchor="middle">${kkLyhyt(x.kk)}</text>`; }).join("")}
+    <line x1="0" x2="${L}" y1="${nolla}" y2="${nolla}" stroke="var(--heikko)" stroke-width="1"/></svg>`;
+}
+function varallisuuskortti(){
+  const v = tila.varallisuus, s = tila.sijoitukset; if (!v || !s) return "";
+  const h = v.historia || [], muutos = h.length ? v.netto - h[h.length - 1].netto : null;
+  return `<div class="kortti"><h2>Varallisuus</h2>
+    <div class="otsikko" style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
+      <span class="keski ${v.netto >= 0 ? "plus" : "miinus"}">${eur(v.netto)}</span>
+      ${muutos !== null ? `<span class="merkki${muutos >= 0 ? "" : " kesken"}">${muutos >= 0 ? "+" : "−"}${eur(Math.abs(muutos))} tässä kuussa</span>` : ""}</div>
+    <div class="ali">Nettovarallisuus: tilit + sijoitukset − opintolaina</div>
+    ${varallisuusPylvaat(h)}
+    <div class="rivi" style="margin-top:6px"><span>Tilit</span><span>${v.tilit === null || v.tilit === undefined ? `<span class="ali">anna saldo Puskuri-kortissa</span>` : eur(v.tilit)}</span></div>
+    <div class="rivi"><span>Sijoitukset</span><span>${eur(v.sijoitukset)}</span></div>
+    <div class="rivi"><span>− Opintolaina</span><span>${eur(-v.laina)}</span></div>
+    <div class="rivi pieni"><span>Sijoitettu tässä kuussa</span><span>${eur(s.kk)}${s.kk_laina ? ` · lainaa nostettu ${eur(s.kk_laina)}` : ""}</span></div>
+    <p class="ali">${v.korko_vuodessa ? `Lainan korko noin ${eur(v.korko_vuodessa)} vuodessa (${String(v.korko_pros).replace(".", ",")} %). ` : ""}Sijoituksista
+      ${eur(s.yht - s.yht_laina)} on rahoitettu omista tuloista (${esc(s.alku)} alkaen). Sijoitusten arvon, lainan määrän ja koron voi tarkentaa <a href="#asetukset">asetuksissa</a>.</p></div>`;
+}
+
+// ---------- Sukanvarsi-teema: logo ja Nuukan ääni ----------
+const LOGO = `<svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="9" fill="var(--puolukka)"/>
+  <path d="M12 6h9v13c0 3-1 4-3 5.5l-4 3c-2 1.5-5 .5-5.5-2-.4-1.6.4-3 1.6-4l1.9-1.5z" fill="#f4efe6"/>
+  <path d="M12 9h9M12 12h9" stroke="var(--puolukka)" stroke-width="1.4"/>
+  <circle cx="23.5" cy="8.5" r="4.2" fill="var(--kolikko)" stroke="#f4efe6" stroke-width="1.4"/></svg>`;
+const KOLIKKO = `<svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true" style="flex:none"><circle cx="14" cy="14" r="11" fill="var(--kolikko)"/>
+  <circle cx="14" cy="14" r="7" fill="none" stroke="#a07b1c" stroke-width="1.6"/></svg>`;
+function nuukaAani(t){
+  if (t.nyt.getDate() === 1 || tila.kk !== ym(t.tanaan)) return "";
+  if (t.saastossa >= 1) return `<div class="ilmoitus nuuka-aani">${KOLIKKO}<div><b>Hyvin nuukailtu!</b> Kuun alusta sukanvarteen on jäänyt
+    ${eur(t.saastossa)}. Se nostaa loppukuun päiväbudjettia.</div></div>`;
+  if (t.toip) return "";
+  if (t.saastossa <= -1) return `<div class="varoitus nuuka-aani">${KOLIKKO}<div>Kuun alusta budjetti on ylittynyt ${eur(-t.saastossa)},
+    joten loppukuun päiväbudjetti on pienempi. Pari nuukaa päivää tasaa tilanteen.</div></div>`;
+  return "";
+}
+
+// ---------- viikkokatsaus: kulunut viikko vs. keskimääräinen viikko (laskettu kotikoneella) ----------
+function vertausRivi(nimi, nyt, ka, enemmanHyva, yks){
+  yks = yks || "€";
+  const fmt = v => yks === "€" ? eur(v) : String(Math.round(v * 10) / 10).replace(".", ",");
+  let luokka = "";
+  // enemmanHyva null = ei väriä (tulot tulevat kerran kuussa, joten viikkovaihtelu on luonnollista)
+  if (enemmanHyva !== null && ka !== null && ka !== undefined && Math.abs(nyt - ka) >= (yks === "€" ? 5 : 1)) luokka = (nyt > ka) === enemmanHyva ? "plus" : "miinus";
+  return `<div class="rivi pieni"><span>${nimi}</span><span><b class="${luokka}">${fmt(nyt)}</b>${ka !== null && ka !== undefined ? ` <span class="pieni-teksti">ka. ${fmt(ka)}</span>` : ""}</span></div>`;
+}
+function viikkokortti(tiivis){
+  const v = tila.viikkokatsaus; if (!v) return "";
+  const pv = new Date().getDay();   // 1 = ma, 2 = ti
+  if (tiivis && !(pv === 1 || pv === 2)) return "";
+  const k = v.keskiarvo, l = v.luvut, ai = tila.tekoaly;
+  const aiOsa = ai && ai.teksti && ai.viikko === v.alku ? `<div class="ilmoitus" style="margin-top:12px"><b>Clauden kommentti</b><br>${esc(ai.teksti)}
+      <div class="pieni-teksti" style="margin-top:6px">Claudelle lähetettiin vain viikon ja keskimääräisen viikon summat kategorioittain – ei kauppoja, ostoksia eikä tilitietoja.</div></div>` : "";
+  if (tiivis) return `<a href="#viikot" style="text-decoration:none;color:inherit"><div class="kortti"><h2>Viikko ${v.viikko} pähkinänkuoressa</h2>
+    <p style="margin:0">${esc(v.teksti)}</p><p class="ali" style="margin-bottom:0">Koko katsaus Viikot-näkymässä →</p></div></a>`;
+  return `<div class="kortti"><div class="neule" aria-hidden="true"></div><h2>Viikkokatsaus: viikko ${v.viikko}</h2>
+    <p style="margin:0 0 10px">${esc(v.teksti)}</p>
+    ${v.valmis ? "" : `<div class="varoitus">Tiliote ulottuu vain ${esc(pvmTeksti(v.tiliote_pvm))} asti, joten viikon loppu voi puuttua.</div>`}
+    ${vertausRivi("Arjen menot", l.muuttuvat, k && k.muuttuvat, false)}
+    ${vertausRivi("Kaikki menot (myös vuokra ym.)", l.menot, k && k.menot, false)}
+    ${vertausRivi("Tulot", l.tulot + l.palautukset, k && (k.tulot + k.palautukset), null)}
+    ${vertausRivi("Sijoitukset", l.sijoitukset, k && k.sijoitukset, true)}
+    ${vertausRivi("Rahaa tilille", l.sisaan, k && k.sisaan, null)}
+    ${vertausRivi("Rahaa tililtä", l.ulos, k && k.ulos, false)}
+    ${vertausRivi("Nollapäivät", l.nollapaivat, k && k.nollapaivat, true, "pv")}
+    ${v.kategoriat.length ? `<p class="ali" style="margin:12px 0 0">Arjen menot kategorioittain:</p>${v.kategoriat.slice(0, 8).map(([n, x, kx]) => vertausRivi(esc(n), x, kx, false)).join("")}` : ""}
+    ${aiOsa || ((ai && !ai.paalla && !PAIKALLINEN) ? `<p class="ali" style="margin-top:12px">Clauden viikkokommentti on pois päältä. Sen voi kytkeä kotikoneella: Nuuka-valikko → 8.</p>` : "")}
+    <p class="ali">ka. = keskimääräinen viikko eli ${v.vertailuviikkoja} edellisen täyden viikon keskiarvo (enintään vuosi). ${PAIKALLINEN ? PT.laskettu : "Laskettu kotikoneella tiliotteista."}</p></div>`;
+}
+
+// ---------- vuoden sukanvarsi: vuoden täydet kuukaudet koottuna ----------
+function vuosiPylvaat(v){
+  // kuukauden tulos pylväinä (vihreä = tavoite täyttyi, harmaa = plussalla, punainen = miinuksella), katkoviiva = tavoite
+  const h = v.kuukaudet; if (h.length < 2) return "";
+  const L = 300, K = 96, yla = 4, ala = 16, lev = L / 12;
+  const max = Math.max(v.tavoite, ...h.map(x => x.tulos)) * 1.1, min = Math.min(0, ...h.map(x => x.tulos));
+  const y = t => yla + (max - t) / (max - min) * (K - yla - ala), nolla = y(0);
+  return `<svg class="pylvaat" viewBox="0 0 ${L} ${K}" role="img" aria-label="Kuukauden tulos ${v.vuosi}, vihreä = säästötavoite täyttyi">
+    ${h.map(x => { const i = Number(x.kk.slice(5,7)) - 1, yy = y(x.tulos);
+      return `<rect x="${i*lev+lev*0.18}" y="${Math.min(yy, nolla)}" width="${lev*0.64}" height="${Math.max(1, Math.abs(yy - nolla))}" rx="2"
+        fill="${x.tavoite_ok ? "var(--vihr)" : x.tulos >= 0 ? "var(--heikko)" : "var(--pun)"}"><title>${esc(x.nimi)}: ${eur(x.tulos)}</title></rect>`; }).join("")}
+    ${KK_NIMET.map((n,i) => `<text x="${i*lev+lev/2}" y="${K-3}" text-anchor="middle">${n.slice(0,3)}</text>`).join("")}
+    <line x1="0" x2="${L}" y1="${y(v.tavoite)}" y2="${y(v.tavoite)}" stroke="var(--vihr)" stroke-dasharray="4 3" stroke-width="1.2"/>
+  </svg>`;
+}
+function vuosikortti(tiivis){
+  const v = tila.vuosi; if (!v) return "";
+  const nyt = new Date();
+  if (tiivis && !(nyt.getMonth() === 0 && nyt.getDate() <= 14 && v.vuosi === nyt.getFullYear() - 1)) return "";
+  const nuukailu = (v.harkinta_saastetty || 0) + (v.perutut_saastetty || 0);
+  return `<div class="kortti"><div class="neule" aria-hidden="true"></div><h2>Vuoden sukanvarsi ${v.vuosi}</h2>
+    <div class="otsikko" style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
+      <span class="keski ${v.saastetty >= 0 ? "plus" : "miinus"}">${eur(v.saastetty)}</span>
+      <span class="merkki${v.tavoite_ok === v.kuukausia ? "" : " kesken"}">tavoite ${v.tavoite_ok}/${v.kuukausia} kk</span></div>
+    <div class="ali">Säästetty (tulot − menot) ${v.kuukausia} täydestä kuukaudesta, keskimäärin ${eur(v.keskiarvo)}/kk${v.saastoaste !== null && v.saastoaste !== undefined ? ` · säästöaste <b>${Math.round(v.saastoaste * 100)} %</b> tuloista` : ""}.</div>
+    ${vuosiPylvaat(v)}
+    <div class="rivi pieni" style="margin-top:6px"><span>Sijoitettu</span><span><b>${eur(v.sijoitettu)}</b></span></div>
+    ${v.laina ? `<div class="rivi pieni"><span>… josta omista tuloista</span><span>${eur(v.omista)}</span></div>` : ""}
+    <div class="rivi pieni"><span>Pisin säästöputki</span><span>${v.pisin_putki} kk${v.nykyinen_putki ? ` (nyt ${v.nykyinen_putki} kk)` : ""}</span></div>
+    <div class="rivi pieni"><span>Paras kuukausi</span><span>${esc(v.paras.nimi.split(" ")[0].toLowerCase())} ${eur(v.paras.tulos)}</span></div>
+    <div class="rivi pieni"><span>Muuttuvat menot keskimäärin</span><span>${eur(v.muuttuvat_ka)}/kk</span></div>
+    ${v.harkinta_saastetty ? `<div class="rivi pieni"><span>Harkinnalla jätetty ostamatta (${v.harkinta_lkm})</span><span>${eur(v.harkinta_saastetty)}</span></div>` : ""}
+    ${v.perutut.map(p => `<div class="rivi pieni"><span>Peruttu ${esc(p.nimi)} (${p.kuukausia} kk)</span><span>${eur(p.saastetty)}</span></div>`).join("")}
+    ${nuukailu >= 1 ? `<div class="ilmoitus nuuka-aani">${KOLIKKO}<div><b>Hyvin nuukailtu!</b> Harkinta ja perutut tilaukset ovat jättäneet sukanvarteen ${eur(nuukailu)} tänä vuonna.</div></div>` : ""}
+    <p class="ali">Mukana vain täydet kuukaudet; kesken oleva kuukausi tulee mukaan, kun se päättyy.</p></div>`;
+}
+
+// ---------- kuun päätös: edellisen kuun tulos ja ylijäämän sijoitus ----------
+let kuitatut = L.lue("kuitatut", {});     // {"2026-10": "siirretty" | "ohitettu"} – vain tämän puhelimen muistutus
+function kuittaa(kk, miten){ kuitatut[kk] = miten; L.kirjoita("kuitatut", kuitatut); piirra(); }
+function kuunPaatosKortti(tiivis){
+  const k = tila.katsaus; if (!k) return "";
+  const kuitattu = kuitatut[k.kk];
+  if (tiivis && (kuitattu || new Date().getDate() > 10)) return "";   // Tänään-näkymässä vain kuun alussa
+  const kk = k.nimi.toLowerCase();
+  if (!k.valmis) return tiivis ? "" : `<div class="kortti"><h2>Kuun päätös: ${esc(kk)}</h2>
+    <p class="ali">Tiliote päättyy ${esc(pvmTeksti(k.tiliote_pvm))}. ${PAIKALLINEN ? PT.kuunPaatos(esc(kk)) : `Lisää ${esc(kk)}n loppuun asti ulottuva tiliote kotikoneelle, niin näet kuun lopputuloksen.`}</p></div>`;
+  const p = tila.puskuri, puskuriVajaa = p && p.saldo !== null && p.kk_menot && p.saldo / p.kk_menot < PUSKURI_TAVOITE_KK;
+  const rivi = x => `<div class="rivi pieni"><span>${esc(x[0])}</span><span>${eur(x[1])} <span class="${x[3]>0?"miinus":"plus"}">(${x[3]>0?"+":"−"}${eur(Math.abs(x[3]))})</span></span></div>`;
+  return `<div class="kortti"><h2>Kuun päätös: ${esc(kk)}</h2>
+    <div class="otsikko" style="display:flex;justify-content:space-between;align-items:baseline">
+      <span class="keski ${k.tavoite_ok ? "plus" : "miinus"}">${eur(k.tulos)}</span>
+      ${k.tavoite_ok ? `<span class="merkki">✓ tavoite ${eur(k.tavoite)}</span>` : `<span class="merkki kesken">${eur(-k.ero)} tavoitteesta</span>`}</div>
+    <div class="ali">Kuun tulos (tulot − menot)${k.saastoaste !== null && k.saastoaste !== undefined ? ` · säästöaste <b>${Math.round(k.saastoaste * 100)} %</b>` : ""}${k.putki > 1 ? ` · säästöputki ${k.putki} kk peräkkäin` : ""}</div>
+    <div class="rivi pieni" style="margin-top:8px"><span>Sijoitettu</span><span>${eur(k.sijoitettu)}</span></div>
+    <div class="rivi pieni"><span>Sijoittamatta jäi</span><span><b>${eur(k.jai_tilille)}</b></span></div>
+    ${k.ehdotus > 0 && !kuitattu ? `<div class="ilmoitus"><b>Siirrä ${eur(k.ehdotus)} sijoituksiin</b>${puskuriVajaa ? " tai puskuriin (puskuri on alle tavoitteen)" : ""},
+      ettei ylijäämä kulu seuraavassa kuussa.
+      <div class="paiva" style="margin-top:10px"><button onclick="kuittaa('${k.kk}','siirretty')">Siirsin ✓</button>
+      <button onclick="kuittaa('${k.kk}','ohitettu')">Ei nyt</button></div></div>` : ""}
+    ${kuitattu === "siirretty" ? `<p class="ali">✓ Merkitsit ylijäämän siirretyksi. Siirto näkyy seuraavalla tiliotteella.</p>` : ""}
+    ${k.ehdotus <= 0 && !k.tavoite_ok ? `<p class="ali">Sijoituksia tehtiin enemmän kuin kuun tulos – erotus tuli säästöistä tai lainasta.</p>` : ""}
+    ${tiivis ? "" : `${k.muuttuvat_vrt !== null ? `<div class="rivi pieni"><span>Muuttuvat menot</span><span>${eur(k.muuttuvat)} (ka. ${eur(k.muuttuvat_vrt)})</span></div>` : ""}
+      ${k.kasvoi.length ? `<p class="ali" style="margin:10px 0 0">Kasvoi eniten (vs. ${k.vertailukuukausia} kk keskiarvo):</p>${k.kasvoi.map(rivi).join("")}` : ""}
+      ${k.laski.length ? `<p class="ali" style="margin:10px 0 0">Laski eniten:</p>${k.laski.map(rivi).join("")}` : ""}`}
+    ${tiivis ? `<p class="ali"><a href="#kuukausi">Koko katsaus Kuukausi-näkymässä</a></p>` : ""}</div>`;
+}
+
+// ---------- tulevaisuuslaskuri: mihin nykyinen sijoitustahti johtaa ----------
+let tulevKk = null;    // liukusäätimen €/kk (null = nykyinen tahti)
+function tulevAlku(){ const s = tila.sijoitukset; return s.arvo !== null && s.arvo !== undefined ? s.arvo : s.yht; }
+function tulevSisalto(kk){
+  const s = tila.sijoitukset, t = tila.sijoitustuotto ?? 6, alku = tulevAlku();
+  const rivi = v => { const [a, itse] = tulevaisuus(alku, kk, t, v);
+    return `<div class="rivi"><span>${v} vuoden päästä</span><span><b>${eur(a)}</b> <span class="pieni-teksti">(itse ${eur(itse)})</span></span></div>`; };
+  const lisa = tulevaisuus(alku, kk + 50, t, 20)[0] - tulevaisuus(alku, kk, t, 20)[0];
+  return `<div class="liukutulos">${eur(kk)}/kk</div>
+    ${[5, 10, 20].map(rivi).join("")}
+    <p class="ali">+50 €/kk lisää 20 vuodessa noin <b>${eur(lisa)}</b>. Lähtöpääoma ${eur(alku)}${s.arvo !== null && s.arvo !== undefined ? " (asetus sijoitusten_arvo)" : " (sijoitettu yhteensä tiliotteilta)"}, tuotto-oletus ${String(t).replace(".", ",")} %/v – arvio, ei lupaus.</p>`;
+}
+window.tulevPaivita = function(v){ tulevKk = Number(v); const e = document.getElementById("tulevSisalto"); if (e) e.innerHTML = tulevSisalto(tulevKk); };
+function tulevaisuuskortti(){
+  const s = tila.sijoitukset; if (!s || s.tahti === undefined) return "";
+  const tahti = Math.round(s.tahti || 0), kk = tulevKk ?? tahti, max = Math.max(1000, Math.ceil(tahti * 2 / 50) * 50);
+  return `<div class="kortti"><h2>Tulevaisuuslaskuri</h2>
+    <p class="ali" style="margin-top:0">Sijoitat nyt noin ${eur(tahti)}/kk (3 kk keskiarvo). Liikuta säädintä ja katso, mitä eri summa tarkoittaisi.</p>
+    <input type="range" min="0" max="${max}" step="10" value="${kk}" oninput="tulevPaivita(this.value)" aria-label="Sijoitus euroa kuukaudessa">
+    <div id="tulevSisalto">${tulevSisalto(kk)}</div>
+    <div class="pikavalinnat"><button onclick="tulevPaivita(${tahti});piirra()">Nykyinen</button>
+      <button onclick="tulevPaivita(${tahti + 50});piirra()">+50 €</button><button onclick="tulevPaivita(${tahti + 100});piirra()">+100 €</button></div></div>`;
+}
+
+// ---------- harkintalista: isommat ostot harkintaan ennen ostamista ----------
+function harkintaLista(){ return yhdistaHarkinta(tila.harkinta ? tila.harkinta.rivit : [], harkJono); }
+function harkintaMuutos(x){ x = Object.assign({}, x, {muutettu: new Date().toISOString()}); harkJono = harkJono.filter(y => y.id !== x.id).concat([x]);
+  L.kirjoita("harkJono", harkJono); }
+window.lisaaHarkinta = function(e){
+  e.preventDefault();
+  const nimi = document.getElementById("hnimi").value.trim(), summa = parseFloat(document.getElementById("hsumma").value.replace(",", ".").replace(/\s/g, ""));
+  if (!nimi || !(summa > 0)) { viesti = "Anna harkittavan ostoksen nimi ja hinta."; piirra(); return false; }
+  harkintaMuutos({id: uusiId(), nimi: nimi.slice(0,60), summa: Math.round(summa*100)/100, lisatty: pvmStr(new Date()), harkinta_pv: harkPv, tila: "harkinnassa", ratkaistu: ""});
+  viesti = `${nimi} lisätty harkintaan ${harkPv} päiväksi.`; piirra(); synkronoi(false); return false;
+};
+window.valitseHarkPv = function(n){ harkPv = n; document.querySelectorAll(".harkpv button").forEach(b => b.classList.toggle("valittu", Number(b.dataset.n) === n)); };
+window.ratkaise = function(id, tilaUusi){
+  const x = harkintaLista().find(y => y.id === id); if (!x) return;
+  harkintaMuutos(Object.assign({}, x, {tila: tilaUusi, ratkaistu: tilaUusi === "harkinnassa" ? "" : pvmStr(new Date())}));
+  viesti = tilaUusi === "jatetty" ? `Hyvin nuukailtu! ${eur(x.summa)} jäi sukanvarteen.` : tilaUusi === "ostettu" ? `${x.nimi} merkitty ostetuksi.` : null;
+  piirra(); synkronoi(false);
+};
+function harkintaRivi(x, tanaan){
+  const h = harkintaLaskelma(x, tanaan, tila.ed_pv, tila.sijoitustuotto);
+  return `<div class="tavoite"><div class="otsikko"><b>${esc(x.nimi)}</b><span>${eur(x.summa,2)}</span></div>
+    <div class="ali">${h.valmis ? "<b>Harkinta-aika päättyi.</b> Tarvitsetko tätä yhä?" : `Harkinta-aikaa ${h.jaljella} pv (${esc(pvmTeksti(h.paattyy))} asti).`}
+      ${tuntiTeksti(x.summa) ? ` Hinta on <b>${tuntiTeksti(x.summa)}</b>.` : h.paivia !== null ? ` Vastaa ${h.paivia.toFixed(1).replace(".", ",")} päivän muuttuvia menoja.` : ""}
+      Sijoitettuna ${eur(h.v10)} 10 vuodessa (${String(tila.sijoitustuotto).replace(".", ",")} %/v).</div>
+    <div class="paiva" style="margin-top:8px"><button onclick="ratkaise('${esc(x.id)}','jatetty')">Jätin ostamatta</button>
+      <button onclick="ratkaise('${esc(x.id)}','ostettu')">Ostin</button></div></div>`;
+}
+function harkintakortti(){
+  const tanaan = pvmStr(new Date()), L_ = harkintaLista(), auki = L_.filter(x => x.tila === "harkinnassa");
+  const jatetyt = L_.filter(x => x.tila === "jatetty"), saastetty = jatetyt.reduce((a, x) => a + x.summa, 0);
+  const odottaa = harkJono.length;
+  return `<div class="kortti"><h2>Harkintalista</h2>
+    <p class="ali" style="margin-top:0">Tekeekö mieli ostaa jotain isompaa? Lisää se tänne ja odota harkinta-aika ennen ostamista.</p>
+    <form onsubmit="return lisaaHarkinta(event)" autocomplete="off">
+      <input id="hnimi" class="pieni" type="text" placeholder="Mitä harkitset? (esim. kuulokkeet)" maxlength="60" aria-label="Harkittava ostos">
+      <input id="hsumma" class="pieni" type="text" inputmode="decimal" placeholder="Hinta €" aria-label="Hinta euroina">
+      <div class="paiva harkpv">${[2,7,30].map(n => `<button type="button" data-n="${n}" class="${n===harkPv?"valittu":""}" onclick="valitseHarkPv(${n})">${n} pv</button>`).join("")}</div>
+      <div style="height:10px"></div><button type="submit">Lisää harkintaan</button></form>
+    ${auki.length ? `<div style="margin-top:14px">${auki.map(x => harkintaRivi(x, tanaan)).join("")}</div>` : ""}
+    ${jatetyt.length ? `<div class="ilmoitus"><b>Harkinnalla säästetty ${eur(saastetty)}</b> (${jatetyt.length} ostos${jatetyt.length>1?"ta":""} jäi tekemättä).</div>` : ""}
+    ${odottaa ? `<p class="ali">${odottaa} ${PAIKALLINEN ? PT.muutosOdottaa : "muutos odottaa siirtoa kotikoneelle."}</p>` : ""}</div>`;
+}
+function harkintaTanaan(){
+  const tanaan = pvmStr(new Date());
+  const valmiit = harkintaLista().filter(x => x.tila === "harkinnassa" && harkintaLaskelma(x, tanaan, 0, 0).valmis);
+  if (!valmiit.length) return "";
+  return `<div class="kortti"><h2>Harkinta-aika päättyi</h2>${valmiit.map(x => harkintaRivi(x, tanaan)).join("")}</div>`;
+}
+
+// ---------- kategoriarajat (rajat.csv kotikoneella) ----------
+function voimassaRajat(){
+  const r = Object.assign({}, (tila.rajat && tila.rajat.rajat) || {});
+  asetusJono.filter(m => m.tyyppi === "raja").forEach(m => { const k = Object.keys(r).find(x => x.toLowerCase() === m.avain.toLowerCase()) || m.avain;
+    if (m.arvo === null) delete r[k]; else r[k] = Number(m.arvo.raja); });
+  return r;
+}
+function rajat(t){ return tila.rajat ? rajatilanne(t.kkKat, voimassaRajat(), t.nyt.getDate(), t.dim) : []; }
+function rajaTeksti(x){
+  return x.tila === "yli" ? `ylitys ${eur(-x.jaljella)}` : x.tila === "varoitus" && x.osuus < VAROITUSRAJA
+    ? `tahdilla ${eur(x.tahti)} kuussa` : `jäljellä ${eur(x.jaljella)} · ${eur(x.pv_jaljella,2)}/pv`;
+}
+function rajaPalkki(x){
+  const vari = x.tila === "yli" ? "var(--pun)" : x.tila === "varoitus" ? "var(--ennuste)" : "var(--aksentti)";
+  return `<div class="palkki" role="img" aria-label="${Math.round(x.osuus*100)} % rajasta"><span style="width:${Math.round(Math.min(1,x.osuus)*100)}%;background:${vari}"></span></div>`;
+}
+function rajakortti(t, tiivis){
+  const R = rajat(t);
+  if (tiivis){
+    const v = R.filter(x => x.tila !== "ok"); if (!v.length) return "";
+    return `<a href="#kuukausi" style="text-decoration:none;color:inherit"><div class="kortti"><h2>Kategoriarajat</h2>
+      ${v.map(x => `<div class="otsikko" style="display:flex;justify-content:space-between;gap:8px"><span>${esc(lyhyt(x.kategoria))}</span>
+        <span class="${x.tila==="yli"?"miinus":""}">${eur(x.kaytetty)} / ${eur(x.raja)}</span></div>${rajaPalkki(x)}
+        <div class="ali" style="margin-bottom:8px">${rajaTeksti(x)}</div>`).join("")}</div></a>`;
+  }
+  if (!R.length){
+    const e = (tila.rajat && tila.rajat.ehdotukset) || [];
+    return `<div class="kortti"><h2>Kategoriarajat</h2>
+      <p class="ali">Aseta kuukausiraja kategorioille, joihin rahaa valuu eniten. Nuuka varoittaa, kun 80 % on käytetty
+      tai kun tahti ylittäisi rajan. ${PAIKALLINEN ? PT.rajatAsetuksissa : "Rajat kirjoitetaan kotikoneella tiedostoon rajat.csv."}</p>
+      ${e.length ? `<p class="ali" style="margin-bottom:4px">Ehdotus (keskiarvo − 10 %):</p>${e.slice(0,5).map(([k,ka,eh]) =>
+        `<div class="rivi pieni"><span>${esc(k)}</span><span>ka. ${eur(ka)} → <b>${eur(eh)}</b></span></div>`).join("")}` : ""}</div>`;
+  }
+  return `<div class="kortti"><h2>Kategoriarajat</h2>
+    ${R.map(x => `<div class="tavoite"><div class="otsikko"><b>${esc(x.kategoria)}</b><span class="${x.tila==="yli"?"miinus":""}">${eur(x.kaytetty)} / ${eur(x.raja)}</span></div>
+      ${rajaPalkki(x)}<div class="ali">${rajaTeksti(x)}</div></div>`).join("")}
+    <p class="ali">Mukana myös pikakirjaukset.${PAIKALLINEN ? "" : " Rajat: rajat.csv kotikoneella."}</p></div>`;
+}
+function rajavihje(kat){
+  if (!tila || !tila.rajat || !voimassaRajat()[kat]) return "";
+  const x = rajat(laske()).find(y => y.kategoria === kat);
+  return x ? `${esc(lyhyt(kat))}: ${eur(x.kaytetty)} / ${eur(x.raja)} tässä kuussa · ${rajaTeksti(x)}` : "";
+}
+
+// ---------- rahavuodot: uudet toistuvat veloitukset, hinnankorotukset, poikkeavat ostot ----------
+let nahdytVuodot = L.lue("nahdytVuodot", []);   // tämän puhelimen kuittaamat havainnot
+function vuotoAvain(tyyppi, x){ return tyyppi + ":" + x.nimi + ":" + (x.pvm || x.ensimmainen) + ":" + (x.nyt || x.summa); }
+function vuotoRivit(v){
+  const r = [];
+  v.korotukset.forEach(x => r.push({avain: vuotoAvain("k", x), otsikko: `${esc(x.nimi)}: hinta nousi`, peru: x.nimi,
+    summa: `${eur(x.ennen,2)} → ${eur(x.nyt,2)}`, selite: `+${eur(x.vuosi_lisa)} vuodessa. Kannattaako jatkaa, vai löytyykö halvempi?`}));
+  v.uudet.forEach(x => r.push({avain: vuotoAvain("u", x), otsikko: `${esc(x.nimi)}: toistuva veloitus`, peru: x.nimi, tuttu: x.nimi,
+    summa: `${eur(x.summa,2)}/kk`, selite: `${x.kuukausia} kk peräkkäin, ${eur(x.vuodessa)} vuodessa. Tarvitsetko tätä?`}));
+  (v.vuosimaksut || []).forEach(x => r.push({avain: "v:" + x.nimi + ":" + x.pvm, otsikko: `${esc(x.nimi)}: vuosimaksu tulossa`, peru: x.nimi, tuttu: x.nimi,
+    summa: eur(x.summa,2), selite: `${x.varma ? "Veloitetaan" : "Saattaa uusiutua"} noin ${esc(pvmTeksti(x.pvm))} (edellinen ${esc(pvmTeksti(x.edellinen))}). Jos et tarvitse tätä, peru ennen veloitusta.`}));
+  v.poikkeavat.forEach(x => r.push({avain: vuotoAvain("p", x), otsikko: `${esc(x.nimi)} ${esc(pvmTeksti(x.pvm))}`,
+    summa: eur(x.summa,2), selite: `Tavallista suurempi osto: ${esc(x.syy)}.`}));
+  return r;
+}
+function kuittaaVuodot(avaimet){ nahdytVuodot = Array.from(new Set(nahdytVuodot.concat(avaimet))).slice(-200); L.kirjoita("nahdytVuodot", nahdytVuodot); piirra(); }
+function vuotokortti(tiivis){
+  const v = tila.vuodot; if (!v || !v.lkm) return tiivis ? "" : `<div class="kortti"><h2>Rahavuodot</h2>
+    <p class="ali">Ei uusia toistuvia veloituksia, hinnankorotuksia, tulossa olevia vuosimaksuja tai poikkeavia ostoja. 👍</p></div>`;
+  let rivit = vuotoRivit(v);
+  if (tiivis){ rivit = rivit.filter(x => !nahdytVuodot.includes(x.avain)); if (!rivit.length) return ""; }
+  const avaimet = JSON.stringify(rivit.map(x => x.avain)).replace(/"/g, "&quot;");
+  return `<div class="kortti"><h2>${tiivis ? "Huomaa: rahavuoto?" : "Rahavuodot"}</h2>
+    ${rivit.map(x => `<div class="tavoite"><div class="otsikko"><b>${x.otsikko}</b><span>${x.summa}</span></div>
+      <div class="ali">${x.selite}</div>
+      ${x.peru ? `<div class="paiva" style="margin-top:8px"><button onclick="peruinTilauksen(this.dataset.n,true);kuittaaVuodot([this.dataset.a])" data-n="${esc(x.peru)}" data-a="${esc(x.avain)}">Peruin tämän</button>
+        ${x.tuttu ? `<button onclick="peruinTilauksen(this.dataset.n,false);kuittaaVuodot([this.dataset.a])" data-n="${esc(x.tuttu)}" data-a="${esc(x.avain)}">Tuttu, pidän</button>` : ""}</div>` : ""}</div>`).join("")}
+    ${tiivis ? `<div class="paiva" style="margin-top:10px"><button onclick='kuittaaVuodot(JSON.parse(this.dataset.a))' data-a="${avaimet}">Nähty ✓</button></div>`
+             : `<p class="ali">Lähde: tiliotteet, viimeiset 45 päivää. Pienet toistuvat veloitukset ovat helpoin säästökohde: 10 €/kk on 120 € vuodessa.</p>`}</div>`;
+}
+
+// ---------- sijoitustavoitteet (lasketaan kotikoneella tiliotteista, tavoitteet.csv) ----------
+const KK_NIMET = ["tammikuu","helmikuu","maaliskuu","huhtikuu","toukokuu","kesäkuu","heinäkuu","elokuu","syyskuu","lokakuu","marraskuu","joulukuu"];
+function kkNimi(s){ const [y,m] = s.split("-").map(Number); return KK_NIMET[m-1]+" "+y; }
+function kkLyhyt(s){ return KK_NIMET[Number(s.slice(5,7))-1].slice(0,3); }
+function tavoitePalkki(osuus, valmis){
+  return `<div class="palkki" role="img" aria-label="${Math.round(osuus*100)} % tavoitteesta"><span style="width:${Math.round(Math.min(1,Math.max(0,osuus))*100)}%${valmis?";background:var(--vihr)":""}"></span></div>`;
+}
+function tavoitePylvaat(t){
+  // kuukausittaiset sijoitukset ja tavoiteviiva (Kuukausi-tavoite)
+  const h = t.historia.slice(-6); if (h.length < 2) return "";
+  const L = 300, K = 90, ala = 16, max = Math.max(t.summa, ...h.map(x => x[1])) * 1.1 || 1, lev = L / h.length;
+  const y = v => K - ala - (K - ala - 4) * v / max;
+  return `<svg class="pylvaat" viewBox="0 0 ${L} ${K}" role="img" aria-label="Sijoitukset kuukausittain">
+    ${h.map(([m,v],i) => `<rect x="${i*lev+lev*0.2}" y="${y(Math.max(0,v))}" width="${lev*0.6}" height="${Math.max(0, K-ala-y(Math.max(0,v)))}" rx="3"
+      fill="${v >= t.summa - 0.005 ? "var(--vihr)" : "var(--aksentti)"}" opacity="${i === h.length-1 ? 1 : 0.75}"><title>${kkNimi(m)}: ${eur(v)}</title></rect>
+      <text x="${i*lev+lev/2}" y="${K-3}" text-anchor="middle">${kkLyhyt(m)}</text>`).join("")}
+    <line x1="0" x2="${L}" y1="${y(t.summa)}" y2="${y(t.summa)}" stroke="var(--vihr)" stroke-dasharray="4 3" stroke-width="1.5"/>
+  </svg>`;
+}
+function tavoiteRivit(t){
+  if (t.tyyppi === "Kuukausi"){
+    return `<div class="otsikko"><b>${esc(t.nimi)}</b><span>${t.valmis ? `<span class="merkki">✓ täynnä</span>` : `${eur(t.tama_kk)} / ${eur(t.summa)}`}</span></div>
+      ${tavoitePalkki(t.osuus, t.valmis)}
+      <div class="ali">${t.valmis ? `Sijoitettu tässä kuussa ${eur(t.tama_kk)}.` : `Puuttuu ${eur(t.puuttuu)} tässä kuussa.`}
+        ${t.putki ? ` Putki: ${t.putki} kk peräkkäin.` : ""}${t.osuma_kuukausia ? ` Viime kuukausista ${t.osumat}/${t.osuma_kuukausia} täynnä.` : ""}</div>
+      ${tavoitePylvaat(t)}`;
+  }
+  const tila_ = t.valmis ? `<span class="merkki">✓ valmis</span>`
+    : t.takaraja ? `<span class="merkki ${t.aikataulussa ? "" : "kesken"}">${t.aikataulussa ? "aikataulussa" : "jäljessä"}</span>` : "";
+  return `<div class="otsikko"><b>${esc(t.nimi)}</b>${tila_}</div>
+    <div class="rivi pieni" style="border:0"><span>${eur(t.kertynyt)} / ${eur(t.summa)}</span><span>${Math.round(t.osuus*100)} %</span></div>
+    ${tavoitePalkki(t.osuus, t.valmis)}
+    ${t.valmis ? "" : `${t.takaraja ? `<div class="rivi pieni"><span>Tarvitaan, takaraja ${esc(kkNimi(t.takaraja))}</span><span><b>${eur(t.kk_tarve)}/kk</b></span></div>` : ""}
+    ${t.tahti !== null ? `<div class="rivi pieni"><span>Tahti (3 kk keskiarvo)</span><span>${eur(t.tahti)}/kk</span></div>` : ""}
+    ${t.arvio && t.arvio !== "valmis" ? `<div class="rivi pieni"><span>Tällä tahdilla valmis</span><span>${esc(kkNimi(t.arvio))}</span></div>` : ""}`}
+    ${t.omat ? `<p class="ali">Vain omista tuloista: opintolainan nostot on vähennetty.</p>` : ""}`;
+}
+function tavoitekortti(){
+  const T = tila.tavoitteet;
+  if (!T || !T.tavoitteet || !T.tavoitteet.length) return "";
+  const vanha = T.nyt_kk !== ym(pvmStr(new Date()));
+  return `<div class="kortti"><h2>Sijoitustavoitteet</h2>
+    ${T.tavoitteet.map(t => `<div class="tavoite">${tavoiteRivit(t)}</div>`).join("")}
+    ${T.ehdotus ? `<div class="varoitus">${esc(T.ehdotus)}</div>` : (T.kk_tarve ? `<p class="ali">Tavoitteet vaativat ${eur(T.kk_tarve)}/kk, ja säästötavoitteesi on ${eur(T.saastotavoite)}/kk.</p>` : "")}
+    <p class="ali">${vanha ? `Tilanne: ${esc(kkNimi(T.nyt_kk))}. ` : ""}Lähde: siirrot sijoituspalveluihin tiliotteilla.${PAIKALLINEN ? "" : " Tavoitteet: tavoitteet.csv kotikoneella."}</p></div>`;
+}
+// maksa itsellesi ensin: palkka tuli (enintään 10 pv sitten) eikä kuun sijoitusta ole vielä tehty
+function palkkaMuistutus(t){
+  const p = tila.palkka; if (!p || t.toip || tila.kk !== ym(t.tanaan)) return "";
+  const ika = Math.round((parse(t.tanaan) - parse(p.pvm)) / 864e5), avain = "palkka-" + p.pvm;
+  if (ika < 0 || ika > 10 || kuitatut[avain]) return "";
+  return `<div class="ilmoitus"><b>Maksa itsellesi ensin.</b> Tulot tulivat ${esc(pvmTeksti(p.pvm))} – siirrä ${eur(p.puuttuu)} sijoituksiin nyt,
+    niin kuun säästö on tehty ennen kuin raha ehtii kulua.
+    <div class="paiva" style="margin-top:10px"><button onclick="event.preventDefault();kuittaa('${avain}','siirretty')">Siirsin ✓</button>
+    <button onclick="event.preventDefault();kuittaa('${avain}','ohitettu')">Ei nyt</button></div></div>`;
+}
+function tavoiteTanaan(t){
+  // Tänään-näkymään vain kuukausittaiset tavoitteet tiiviisti (+ palkkapäivän muistutus)
+  const T = tila.tavoitteet, muistutus = palkkaMuistutus(t);
+  const kk = T && T.tavoitteet ? T.tavoitteet.filter(x => x.tyyppi === "Kuukausi") : [];
+  if (!kk.length) return muistutus ? `<div class="kortti"><h2>Sijoitukset tässä kuussa</h2>${muistutus}</div>` : "";
+  return `<a href="#kuukausi" style="text-decoration:none;color:inherit"><div class="kortti"><h2>Sijoitukset tässä kuussa</h2>
+    ${muistutus}
+    ${kk.map(t => `<div class="otsikko" style="display:flex;justify-content:space-between"><span>${esc(t.nimi)}</span><span>${t.valmis ? `<span class="merkki">✓ ${eur(t.tama_kk)}</span>` : `${eur(t.tama_kk)} / ${eur(t.summa)}`}</span></div>
+      ${tavoitePalkki(t.osuus, t.valmis)}`).join("")}</div></a>`;
+}
+
+// ---------- arviomittari: "jos käytän loppukuun X €/pv, mikä on kuun tulos?" ----------
+function liukuPohja(t){
+  const ennen = t.kaytetty - t.tanaanK;                 // muuttuvat menot ennen tätä päivää
+  const kulunut = Math.max(1, t.nyt.getDate() - 1);
+  return {ennen, tahti: t.nyt.getDate() > 1 ? ennen / kulunut : tila.ed_pv, tavoite: Math.max(0, t.pvBudjetti)};
+}
+function liukuTulos(t, x){
+  const p = liukuPohja(t);
+  const loppukuu = Math.max(x * t.paivia, t.tanaanK);   // tämän päivän jo käytetty sisältyy tähän
+  const muuttuvat = p.ennen + loppukuu;
+  // oikaisut_yht: vuosimenovaraus jää oikeasti säästöön (+), jaettu ostos on oikeasti maksettu tässä kuussa (−)
+  return {tulos: tila.tavoite + t.koko + (tila.oikaisut_yht || 0) - muuttuvat, muuttuvat};
+}
+function liukuPaivita(v){
+  liukuArvo = Number(v); const t = laske(); const r = liukuTulos(t, liukuArvo);
+  const ero = r.tulos - tila.tavoite;
+  const el = id => document.getElementById(id);
+  if (!el("liuku")) return;
+  el("liuku").value = liukuArvo;
+  el("liukupv").innerHTML = `<b>${eur(liukuArvo)}/pv</b> loppukuun ${t.paivia} päivänä`;
+  el("liukutulos").textContent = eur(r.tulos);
+  el("liukutulos").className = "liukutulos " + (r.tulos < 0 ? "miinus" : "plus");
+  el("liukuero").innerHTML = ero >= 0 ? `Tavoite (${eur(tila.tavoite)}) täyttyy, ylijäämää ${eur(ero)}.`
+    : `Tavoitteesta (${eur(tila.tavoite)}) jää puuttumaan <b class="miinus">${eur(-ero)}</b>.`;
+  el("liukumenot").textContent = eur(r.muuttuvat);
+}
+function arviomittari(t){
+  if (tila.kk !== ym(t.tanaan)) return "";
+  const p = liukuPohja(t);
+  const maks = Math.max(100, Math.ceil(Math.max(p.tahti, tila.ed_pv, p.tavoite) * 1.6 / 10) * 10);
+  if (liukuArvo === null) liukuArvo = Math.round(p.tahti);
+  liukuArvo = Math.min(liukuArvo, maks);
+  const r = liukuTulos(t, liukuArvo), ero = r.tulos - tila.tavoite;
+  const nappi = (nimi, v) => `<button onclick="liukuPaivita(${Math.max(0, Math.min(maks, v)).toFixed(2)})">${nimi}<br>${eur(v)}/pv</button>`;
+  // ennusteen mukainen tahti: se €/pv, jolla tulos olisi sama kuin kotikoneen ennusteessa
+  const e = tila.ennuste, ennTahti = e ? (tila.tavoite + t.koko + (tila.oikaisut_yht || 0) - p.ennen - e.tulos) / t.paivia : null;
+  return `<div class="kortti"><h2>Arvioi kuun lopputulos</h2>
+    <p class="ali" style="margin-top:0">Liikuta säädintä: paljonko käytät muuttuviin menoihin (ruoka, ravintolat, liikenne…) loppukuussa päivässä?</p>
+    <div class="liukupv" id="liukupv"><b>${eur(liukuArvo)}/pv</b> loppukuun ${t.paivia} päivänä</div>
+    <input type="range" id="liuku" min="0" max="${maks}" step="any" value="${liukuArvo}" oninput="liukuPaivita(this.value)" aria-label="Muuttuvat menot euroa päivässä">
+    <div class="ali" style="text-align:center">Kuun tulos olisi</div>
+    <div id="liukutulos" class="liukutulos ${r.tulos < 0 ? "miinus" : "plus"}">${eur(r.tulos)}</div>
+    <p class="ali" style="text-align:center" id="liukuero">${ero >= 0 ? `Tavoite (${eur(tila.tavoite)}) täyttyy, ylijäämää ${eur(ero)}.`
+      : `Tavoitteesta (${eur(tila.tavoite)}) jää puuttumaan <b class="miinus">${eur(-ero)}</b>.`}</p>
+    <div class="pikavalinnat">${nappi("Tavoite", p.tavoite)}${ennTahti !== null && ennTahti >= 0 ? nappi("Ennuste", ennTahti) : ""}${nappi("Tähän asti", p.tahti)}${nappi("Keskiarvo", tila.ed_pv)}</div>
+    <p class="ali" style="margin-top:6px">Tavoite = tahti, jolla säästötavoite täyttyy · Ennuste = ${PAIKALLINEN ? PT.ennuste : "kotikoneen ennusteen tahti"} · Tähän asti = tämän kuun tahti · Keskiarvo = aiempien kuukausien tahti.</p>
+    <div class="rivi" style="margin-top:10px"><span>Muuttuvat menot koko kuussa</span><span id="liukumenot">${eur(r.muuttuvat)}</span></div>
+    <p class="ali">Arviossa ei ole mukana uusia isoja kertaostoksia (matkat, vakuutukset). Sijoitukset eivät ole kuluja.</p></div>`;
+}
+function versioRivi(){ return `<p class="ali" style="text-align:center">Sovelluksen versio ${SOVELLUSVERSIO} (5.12.2026) · Sukanvarsi</p>`;
+}
+// ---------- puskuri: montako kuukautta tilin rahat riittäisivät ----------
+function annaSaldo(arvo){
+  const v = Number(String(arvo).replace(",", ".").replace(/\s/g, ""));
+  if (!isFinite(v)) { viesti = "Anna saldo numerona."; piirra(); return false; }
+  saldoJono = {summa: Math.round(v*100)/100, pvm: pvmStr(new Date())}; L.kirjoita("saldoJono", saldoJono);
+  viesti = "Saldo tallennettu."; piirra(); synkronoi(false); return false;
+}
+function puskurikortti(){
+  const p = tila.puskuri; if (!p || !p.kk_menot) return "";
+  const saldo = saldoJono ? saldoJono.summa : p.saldo;
+  const lomake = (teksti) => `<form onsubmit="return annaSaldo(document.getElementById('saldo').value)" style="display:flex;gap:8px;margin-top:8px">
+      <input id="saldo" inputmode="decimal" placeholder="${teksti}" style="flex:2">
+      <button type="submit" style="flex:1;width:auto">Tallenna</button></form>`;
+  if (saldo === null || saldo === undefined){
+    return `<div class="kortti"><h2>Puskuri</h2>
+      <p>Paljonko käyttö- ja säästötileilläsi on nyt rahaa yhteensä (ilman sijoituksia)?</p>${lomake("esim. 1500")}
+      <p class="ali">Saldo annetaan kerran. Sen jälkeen ohjelma päivittää sen tiliotteista. Tavoite: ${PUSKURI_TAVOITE_KK} kuukauden menot.</p></div>`;
+  }
+  const kk = saldo / p.kk_menot, tavoite = PUSKURI_TAVOITE_KK * p.kk_menot, puuttuu = Math.max(0, tavoite - saldo);
+  const osuus = Math.max(0, Math.min(1, saldo / tavoite));
+  const vari = kk >= PUSKURI_TAVOITE_KK ? "var(--vihr)" : kk >= 1 ? "#C98A1B" : "var(--pun)";
+  const kkTavoite = puuttuu > 0 && tila.tavoite > 0 ? Math.ceil(puuttuu / tila.tavoite) : null;
+  return `<div class="kortti"><h2>Puskuri</h2>
+    <div class="keski" style="color:${vari};text-align:center">${kk.toLocaleString("fi-FI",{maximumFractionDigits:1, minimumFractionDigits:1})} kk</div>
+    <div class="ali" style="text-align:center">niin kauan tilin rahat riittäisivät tavallisilla menoilla</div>
+    <div class="palkki" role="img" aria-label="Puskuri ${Math.round(osuus*100)} % tavoitteesta"><div style="width:${osuus*100}%;background:${vari}"></div></div>
+    <div class="ali" style="display:flex;justify-content:space-between"><span>0</span><span>tavoite ${PUSKURI_TAVOITE_KK} kk</span></div>
+    <div class="rivi"><span>Saldo nyt (arvio)</span><span><b>${eur(saldo)}</b></span></div>
+    <div class="rivi"><span>Menot keskimäärin</span><span>${eur(p.kk_menot)}/kk</span></div>
+    <div class="rivi"><span>Tavoite (${PUSKURI_TAVOITE_KK} kk)</span><span>${eur(tavoite)}</span></div>
+    ${puuttuu > 0 ? `<div class="rivi"><span>Puuttuu</span><span class="miinus">${eur(puuttuu)}</span></div>` : `<div class="rivi"><span>Tavoite täynnä</span><span class="plus">✓</span></div>`}
+    <p class="ali">${kkTavoite ? `Säästötavoitteella ${eur(tila.tavoite)}/kk puskuri täyttyy noin ${kkTavoite} kuukaudessa. ` : ""}Saldo ${saldoJono ? PAIKALLINEN ? PT.saldoOdottaa : "annettu puhelimessa, siirtyy kotikoneelle synkronoinnissa" : `annettu ${pvmTeksti(p.saldo_pvm)} (${eur(p.annettu)}), päivitetty tiliotteista ja pikakirjauksista`}. Keskiarvo ${p.kuukausia} täydestä kuukaudesta, sisältää vuokran ja kertaluonteiset menot.</p>
+    <details><summary class="ali">Päivitä saldo</summary>${lomake("saldo nyt, €")}</details></div>`;
+}
+// ---------- vuosimenot: harvoin tulevat isot laskut ----------
+function vuosimenokortti(){
+  const v = tila.vuosimenot; if (!v || !v.rivit.length) return "";
+  const KK = ["","tammi","helmi","maalis","huhti","touko","kesä","heinä","elo","syys","loka","marras","joulu"];
+  const rivi = x => `<div class="rivi"><span>${esc(x.nimi)}<br><span class="ali">${x.kk ? KK[x.kk]+"kuu" : ""}${x.kuukautta !== null ? (x.kuukautta === 0 ? " · tässä kuussa" : ` · ${x.kuukautta} kk päästä`) : ""}</span></span>
+     <span style="text-align:right">${x.summa ? `<b>${eur(x.summa)}</b><br><span class="ali">${eur(x.per_kk)}/kk</span>` : `<span class="ali">summa puuttuu</span>`}</span></div>`;
+  const seuraava = v.rivit.find(x => x.summa && x.kuukautta !== null);
+  const puuttuvat = v.rivit.filter(x => !x.summa).length;
+  return `<div class="kortti"><h2>Vuosimenojen varaus</h2>
+    <div class="keski" style="text-align:center">${eur(v.kk_varaus)}/kk</div>
+    <div class="ali" style="text-align:center">${tila.vuosimenot_budjetissa ? "vähennetty päiväbudjetistasi joka kuu, joten isot laskut eivät kaada kuukautta" : "varaa tämän verran joka kuu, niin isot laskut eivät yllätä"}</div>
+    ${v.rivit.map(rivi).join("")}
+    <p class="ali">${seuraava ? `Lähin: ${esc(seuraava.nimi)} ${eur(seuraava.summa)}. ` : ""}${tila.vuosimenot_budjetissa ? "Laskun kuukautena siihen mennessä kertynyt varaus palaa budjettiin. " : ""}${puuttuvat ? `${puuttuvat} menolta puuttuu summa. ` : ""}Listaa muokataan <a href="#asetukset">asetuksissa</a>.</p></div>`;
+}
+function nakymaKirjaudu(){
+  return `<div class="brandi"><div class="nimi">${LOGO}Nuuka</div></div><div class="kortti"><h2>Syötä PIN-koodi</h2>
+  ${viesti ? `<div class="varoitus">${esc(viesti)}</div>` : ""}
+  <form onsubmit="kirjaudu(document.getElementById('pin').value); return false;">
+  <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" required>
+  <div style="height:12px"></div><button type="submit">Avaa</button></form>
+  <p class="ali">Kirjautuminen tarvitaan kerran (ja noin 3 kk välein). Sen jälkeen sovellus toimii myös ilman yhteyttä kotikoneeseen.</p></div>`;
+}
+
+// ---------- asetukset: muutetaan puhelimessa, tallentuvat kotikoneen csv-tiedostoihin ----------
+function asetusMuutos(tyyppi, avain, arvo){
+  asetusJono = asetusJono.filter(m => !(m.tyyppi === tyyppi && m.avain.toLowerCase() === avain.toLowerCase()))
+    .concat([{id: uusiId(), tyyppi, avain, arvo, muutettu: new Date().toISOString()}]);
+  L.kirjoita("asetusJono", asetusJono);
+}
+function arvoNyt(k){ const m = odottavaArvo("asetus", k); return m ? m.arvo : (tila.asetukset ? tila.asetukset.arvot[k] : null); }
+function lukuKentasta(id){ const v = document.getElementById(id).value.trim().replace(",", ".").replace(/\s/g, ""); return v === "" ? null : Number(v); }
+function lista(perus, tyyppi, avainKentta){
+  // kotikoneen lista + odottavat muutokset (null = poistettu)
+  const m = new Map(perus.map(x => [String(x[avainKentta]).toLowerCase(), Object.assign({}, x)]));
+  asetusJono.filter(o => o.tyyppi === tyyppi).forEach(o => { const k = o.avain.toLowerCase();
+    if (o.arvo === null) m.delete(k); else m.set(k, Object.assign({}, m.get(k) || {}, o.arvo, {[avainKentta]: o.avain, odottaa: true})); });
+  return Array.from(m.values());
+}
+const ASETUSKENTAT = [["saastotavoite","Säästötavoite","€/kk"],["varaus","Varaus kertaluonteisiin menoihin","€/kk"],
+  ["tunnit_kuussa","Työtunnit tässä kuussa","h"],["tulot_kuussa","Tulot tässä kuussa (tyhjä = automaattinen)","€"]];
+window.tallennaPerus = function(e){
+  e.preventDefault(); let n = 0, virhe = null;
+  for (const [k] of ASETUSKENTAT){
+    const el = document.getElementById("as_" + k); if (!el) continue;
+    const v = lukuKentasta("as_" + k), vanha = arvoNyt(k);
+    if (v !== null && (isNaN(v) || v < 0)) { virhe = "Tarkista luvut."; break; }
+    if (k === "saastotavoite" && v === null) { virhe = "Säästötavoite ei voi olla tyhjä."; break; }
+    if ((v === null ? null : v) !== (vanha === null || vanha === undefined ? null : Number(vanha))){ asetusMuutos("asetus", k, v); n++; }
+  }
+  viesti = virhe || (n ? PAIKALLINEN ? PT.asetuksetTallennettu : "Asetukset tallennettu. Ne siirtyvät kotikoneelle synkronoinnissa." : "Ei muutoksia.");
+  piirra(); if (n) synkronoi(false); return false;
+};
+window.tallennaSijoitus = function(e){
+  e.preventDefault(); let n = 0;
+  [["sijoitustuotto","as_tuotto"],["sijoitusten_arvo","as_arvo"],["opintolaina","as_laina"],["opintolainan_korko","as_korko"]].forEach(([k,id]) => { const v = lukuKentasta(id), vanha = arvoNyt(k);
+    if (k === "sijoitustuotto" && v === null) return;
+    if (v !== (vanha === null || vanha === undefined ? null : Number(vanha)) && (v === null || !isNaN(v))){ asetusMuutos("asetus", k, v); n++; } });
+  viesti = n ? "Sijoitusasetukset tallennettu." : "Ei muutoksia."; piirra(); if (n) synkronoi(false); return false;
+};
+window.tallennaRajat = function(e){
+  e.preventDefault(); let n = 0; const nyt = voimassaRajat();
+  document.querySelectorAll("input[data-raja]").forEach(el => { const k = el.dataset.raja, v = el.value.trim() === "" ? null : Number(el.value.replace(",", "."));
+    if (v !== null && !(v > 0)) return;
+    if ((nyt[k] ?? null) !== v){ asetusMuutos("raja", k, v === null ? null : {raja: v}); n++; } });
+  viesti = n ? `${n} raja${n > 1 ? "a" : ""} tallennettu.` : "Ei muutoksia."; piirra(); if (n) synkronoi(false); return false;
+};
+window.lisaaTavoite = function(e){
+  e.preventDefault();
+  const nimi = document.getElementById("tv_nimi").value.trim(), summa = lukuKentasta("tv_summa"), tyyppi = document.getElementById("tv_tyyppi").value;
+  if (!nimi || !(summa > 0)) { viesti = "Anna tavoitteelle nimi ja summa."; piirra(); return false; }
+  asetusMuutos("tavoite", nimi.slice(0, 60), {tyyppi, summa, takaraja: tyyppi === "Kertymä" ? document.getElementById("tv_takaraja").value : "",
+    palvelu: document.getElementById("tv_palvelu").value.trim(), alku: "", rahoitus: document.getElementById("tv_omat").checked ? "Omat" : ""});
+  viesti = `Tavoite ${nimi} tallennettu. ${PAIKALLINEN ? PT.tavoiteLasketaan : "Edistyminen lasketaan kotikoneella."}`; piirra(); synkronoi(false); return false;
+};
+window.poistaAsetus = function(tyyppi, avain){ if (!confirm(`Poistetaanko ${avain}?`)) return; asetusMuutos(tyyppi, avain, null); viesti = `${avain} poistettu.`; piirra(); synkronoi(false); };
+window.lisaaVuosimeno = function(e){
+  e.preventDefault();
+  const nimi = document.getElementById("vm_nimi").value.trim(), summa = lukuKentasta("vm_summa"), kk = Number(document.getElementById("vm_kk").value);
+  if (!nimi || !(summa > 0)) { viesti = "Anna vuosimenolle nimi ja summa."; piirra(); return false; }
+  asetusMuutos("vuosimeno", nimi.slice(0, 60), {summa, kuukausi: kk}); viesti = `${nimi} tallennettu.`; piirra(); synkronoi(false); return false;
+};
+window.peruinTilauksen = function(nimi, peru){
+  asetusMuutos("tilaus", nimi, {tila: peru ? "Peruttu" : "Aktiivinen", peruttu_pvm: peru ? pvmStr(new Date()) : ""});
+  viesti = peru ? `${nimi} merkitty perutuksi. Nuuka varoittaa, jos veloituksia tulee vielä.` : `${nimi} merkitty aktiiviseksi.`;
+  piirra(); synkronoi(false);
+};
+window.tallennaTunnit = function(e, kk){
+  e.preventDefault(); const v = lukuKentasta("kysy_tunnit");
+  if (v === null || isNaN(v) || v < 0) { viesti = "Anna tunnit numerona."; piirra(); return false; }
+  asetusMuutos("asetus", "tunnit_kuussa", v); tunnitKuitattu(kk); viesti = `Tunnit tallennettu: ${v} h. ${PAIKALLINEN ? PT.budjettiPaivittyy : "Budjetti päivittyy kotikoneella."}`;
+  piirra(); synkronoi(false); return false;
+};
+let tunnitKysytty = L.lue("tunnitKysytty", {});
+function tunnitKuitattu(kk){ tunnitKysytty[kk] = true; L.kirjoita("tunnitKysytty", tunnitKysytty); }
+window.samatTunnit = function(kk){ tunnitKuitattu(kk); piirra(); };
+function tuntikysely(t){
+  // kuun 1.–7. päivä: kysy tämän kuun työtunnit, jos tuntipalkka on käytössä
+  const a = tila.asetukset, kk = ym(t.tanaan);
+  if (!a || !a.tuntipalkka || t.nyt.getDate() > 7 || tunnitKysytty[kk]) return "";
+  const nyt = arvoNyt("tunnit_kuussa"), nimi = KK_NIMET[t.nyt.getMonth()];
+  return `<div class="kortti"><h2>Montako tuntia teet ${esc(nimi)}ssa?</h2>
+    <form onsubmit="return tallennaTunnit(event,'${kk}')" autocomplete="off">
+      <label class="ali" for="kysy_tunnit">Työtunnit (${eur(a.tuntipalkka,2)}/h, vero ${String(a.veroprosentti).replace(".", ",")} %)</label>
+      <input id="kysy_tunnit" class="pieni" type="text" inputmode="decimal" value="${nyt ?? ""}" placeholder="esim. 40">
+      <div class="paiva" style="margin-top:10px"><button type="submit">Tallenna</button>
+      ${nyt !== null && nyt !== undefined ? `<button type="button" onclick="samatTunnit('${kk}')">Sama ${String(nyt).replace(".", ",")} h</button>` : ""}</div></form></div>`;
+}
+const RATAS = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>`;
+function nakymaAsetukset(){
+  const a = tila.asetukset;
+  if (!a) return `<h1>Asetukset</h1><div class="varoitus">${PAIKALLINEN ? PT.eiAsetuksia : "Päivitä kotikoneen Nuuka, niin asetuksia voi muuttaa puhelimesta."}</div>`;
+  const kentta = (k, otsikko, yks) => { const v = arvoNyt(k);
+    return `<label class="ali" for="as_${k}" style="display:block;margin-top:10px">${otsikko}${odottavaArvo("asetus", k) ? " · odottaa siirtoa" : ""}</label>
+      <input id="as_${k}" class="pieni" type="text" inputmode="decimal" value="${v === null || v === undefined ? "" : String(v).replace(".", ",")}" placeholder="${yks}">`; };
+  const tunnitOk = a.tuntipalkka ? `<p class="ali" style="margin:4px 0 0">Tuntipalkka ${eur(a.tuntipalkka,2)}/h, vero ${String(a.veroprosentti).replace(".", ",")} %: tunnit × palkka × (1 − vero).</p>` : "";
+  const R = voimassaRajat(), ehd = Object.fromEntries(((tila.rajat && tila.rajat.ehdotukset) || []).map(([k,,e]) => [k, e]));
+  const kat = Array.from(new Set(a.rajakategoriat.concat(Object.keys(R))));
+  const tav = lista(a.tavoitteet, "tavoite", "nimi"), vm = lista(a.vuosimenot, "vuosimeno", "nimi");
+  const til = a.tilaukset.map(x => { const m = odottavaArvo("tilaus", x.nimi); return m ? Object.assign({}, x, {tila: m.arvo.tila, peruttu_pvm: m.arvo.peruttu_pvm, odottaa: true}) : x; });
+  return `<h1>Asetukset</h1>${viesti ? `<div class="ilmoitus">${esc(viesti)}</div>` : ""}
+  ${asetusJono.length ? `<div class="varoitus">${asetusJono.length} muutos${asetusJono.length > 1 ? "ta" : ""} ${PAIKALLINEN ? PT.asetusOdottaa : "odottaa siirtoa kotikoneelle. Ne siirtyvät, kun olet kotiverkossa."}</div>` : ""}
+  <div class="kortti"><div class="neule" aria-hidden="true"></div><h2>Säästötavoite ja tulot</h2>
+    <form onsubmit="return tallennaPerus(event)" autocomplete="off">
+      ${kentta("saastotavoite","Säästötavoite","€/kk")}${kentta("varaus","Varaus kertaluonteisiin menoihin","€/kk")}
+      ${a.tuntipalkka ? kentta("tunnit_kuussa","Työtunnit tässä kuussa","h") + tunnitOk : ""}
+      ${kentta("tulot_kuussa","Tulot tässä kuussa (tyhjä = lasketaan tiliotteista)","€")}
+      <div style="height:12px"></div><button type="submit">Tallenna</button></form>
+    <p class="ali">Säästötavoitteen ja varauksen muutos näkyy päiväbudjetissa heti. ${PAIKALLINEN ? PT.tunnitLasketaan : "Tuntien ja tulojen muutos lasketaan kotikoneella."}</p></div>
+  <div class="kortti"><h2>Kategoriarajat</h2>
+    <form onsubmit="return tallennaRajat(event)" autocomplete="off">
+      ${kat.map(k => `<div class="rivi"><label for="raja_${esc(k)}">${esc(k)}</label>
+        <input id="raja_${esc(k)}" data-raja="${esc(k)}" class="pieni" style="width:96px;margin:0;text-align:right" type="text" inputmode="decimal"
+          value="${R[k] !== undefined ? String(R[k]).replace(".", ",") : ""}" placeholder="${ehd[k] ? "ehd. " + ehd[k] : "ei rajaa"}"></div>`).join("")}
+      <div style="height:12px"></div><button type="submit">Tallenna rajat</button></form>
+    <p class="ali">Kuukausiraja euroina; tyhjä = ei rajaa. Ehdotus = keskiarvo − 10 %.</p></div>
+  <div class="kortti"><h2>Sijoitustavoitteet</h2>
+    ${tav.length ? tav.map(x => `<div class="rivi"><span>${esc(x.nimi)}<br><span class="pieni-teksti">${esc(x.tyyppi)} ${eur(Number(String(x.summa).replace(",", ".")))}${x.tyyppi === "Kertymä" && x.takaraja ? " · " + esc(x.takaraja) : ""}${x.palvelu ? " · " + esc(x.palvelu) : ""}${x.odottaa ? " · odottaa siirtoa" : ""}</span></span>
+      <button class="poista" onclick="poistaAsetus('tavoite', this.dataset.n)" data-n="${esc(x.nimi)}">Poista</button></div>`).join("") : `<p class="ali">Ei tavoitteita.</p>`}
+    <form onsubmit="return lisaaTavoite(event)" autocomplete="off" style="margin-top:10px">
+      <input id="tv_nimi" class="pieni" type="text" maxlength="60" placeholder="Nimi (esim. Kuukausisijoitus)" aria-label="Tavoitteen nimi">
+      <div class="paiva"><select id="tv_tyyppi" class="pieni" aria-label="Tavoitteen tyyppi" style="flex:1;margin-top:10px;font-size:16px;padding:10px;border:1px solid var(--raja);border-radius:12px;background:var(--bg);color:var(--teksti)">
+        <option value="Kuukausi">Joka kuukausi</option><option value="Kertymä">Yhteensä</option></select>
+        <input id="tv_summa" class="pieni" style="flex:1" type="text" inputmode="decimal" placeholder="Summa €" aria-label="Summa euroina"></div>
+      <input id="tv_takaraja" class="pieni" type="month" aria-label="Takaraja (vain Yhteensä-tavoitteelle)">
+      <input id="tv_palvelu" class="pieni" type="text" placeholder="Sijoituspalvelu (tyhjä = kaikki)" aria-label="Sijoituspalvelu">
+      <label class="ali" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input id="tv_omat" type="checkbox" style="width:auto"> Vain omista tuloista (opintolaina vähennetään)</label>
+      <div style="height:10px"></div><button type="submit">Lisää tai päivitä tavoite</button></form>
+    <p class="ali">Sama nimi päivittää olemassa olevan tavoitteen.</p></div>
+  <div class="kortti"><h2>Tilaukset</h2>
+    ${til.length ? til.map(x => `<div class="rivi"><span>${esc(x.nimi)}<br><span class="pieni-teksti">${eur(x.kk,2)}/kk${x.tila === "Peruttu" ? ` · peruttu ${x.peruttu_pvm ? esc(pvmTeksti(x.peruttu_pvm)) : ""}` : ` · viimeksi ${esc(pvmTeksti(x.viimeisin))}`}${x.odottaa ? " · odottaa siirtoa" : ""}</span></span>
+      ${x.tila === "Peruttu" ? `<button class="poista" style="color:var(--aksentti)" onclick="peruinTilauksen(this.dataset.n,false)" data-n="${esc(x.nimi)}">Kumoa</button>`
+        : `<button class="poista" onclick="peruinTilauksen(this.dataset.n,true)" data-n="${esc(x.nimi)}">Peruin tämän</button>`}</div>`).join("")
+      : `<p class="ali">Ei tilauksia viimeisten kahden kuukauden tiliotteilla.</p>`}
+    <p class="ali">Kun perut tilauksen, merkitse se tähän: Nuuka varoittaa, jos veloituksia tulee vielä, ja laskee säästön vuoden sukanvarteen.</p></div>
+  <div class="kortti"><h2>Vuosimenot</h2>
+    ${vm.length ? vm.map(x => `<div class="rivi"><span>${esc(x.nimi)}<br><span class="pieni-teksti">${eur(Number(String(x.summa).replace(",", ".")))} · ${esc(KK_NIMET[Number(x.kuukausi) - 1] || "")}${x.odottaa ? " · odottaa siirtoa" : ""}</span></span>
+      <button class="poista" onclick="poistaAsetus('vuosimeno', this.dataset.n)" data-n="${esc(x.nimi)}">Poista</button></div>`).join("") : `<p class="ali">Ei vuosimenoja.</p>`}
+    <form onsubmit="return lisaaVuosimeno(event)" autocomplete="off" style="margin-top:10px">
+      <input id="vm_nimi" class="pieni" type="text" maxlength="60" placeholder="Nimi (esim. Kotivakuutus)" aria-label="Vuosimenon nimi">
+      <div class="paiva"><input id="vm_summa" class="pieni" style="flex:1" type="text" inputmode="decimal" placeholder="Summa €" aria-label="Summa euroina">
+        <select id="vm_kk" aria-label="Erääntymiskuukausi" style="flex:1;margin-top:10px;font-size:16px;padding:10px;border:1px solid var(--raja);border-radius:12px;background:var(--bg);color:var(--teksti)">
+        ${KK_NIMET.map((n,i) => `<option value="${i+1}">${n}</option>`).join("")}</select></div>
+      <div style="height:10px"></div><button type="submit">Lisää tai päivitä</button></form></div>
+  <div class="kortti"><h2>Sijoitukset ja laina</h2>
+    <form onsubmit="return tallennaSijoitus(event)" autocomplete="off">
+      <label class="ali" for="as_tuotto">Tuotto-oletus (%/v)</label>
+      <input id="as_tuotto" class="pieni" type="text" inputmode="decimal" value="${String(arvoNyt("sijoitustuotto") ?? 6).replace(".", ",")}">
+      <label class="ali" for="as_arvo" style="display:block;margin-top:10px">Sijoitusten nykyinen arvo € (tyhjä = sijoitettu yhteensä)</label>
+      <input id="as_arvo" class="pieni" type="text" inputmode="decimal" value="${arvoNyt("sijoitusten_arvo") ?? ""}">
+      <label class="ali" for="as_laina" style="display:block;margin-top:10px">Opintolainaa nyt € (tyhjä = tiliotteiden nostot yhteensä)</label>
+      <input id="as_laina" class="pieni" type="text" inputmode="decimal" value="${arvoNyt("opintolaina") ?? ""}">
+      <label class="ali" for="as_korko" style="display:block;margin-top:10px">Opintolainan korko %/v (tyhjä = ei näytetä)</label>
+      <input id="as_korko" class="pieni" type="text" inputmode="decimal" value="${String(arvoNyt("opintolainan_korko") ?? "").replace(".", ",")}">
+      <div style="height:12px"></div><button type="submit">Tallenna</button></form></div>
+  <p class="ali">${PAIKALLINEN ? PT.asetuksetAlaosa : `Asetukset tallentuvat kotikoneen tiedostoihin (asetukset.csv, rajat.csv, tavoitteet.csv, vuosimenot.csv, tilaukset.csv).
+    Kategorioiden hakusanat ja kiinteät menot muutetaan kotikoneella.`}</p>
+  ${versioRivi()}`;
+}
+
+// ---------- paikallinen tila: puhelimen oma laskenta ----------
+// Sama sovellus, mutta /api/-kutsut menevät puhelimen Web Workeriin (paikallinen.js). Tiliote tuodaan puhelimessa,
+// tuntemattomat kaupat luokitellaan täällä, ja PIN-koodi on sovelluslukko (ei salaus). Tämän osion teksteissä ei
+// mainita toista konetta (testi valvoo); muualla valinta tehdään ehdolla PAIKALLINEN ? PT.x : "vanha teksti".
+const PT = {
+  lasketaan: "Lasketaan…",
+  eiValmis: "Laskenta ei ole vielä valmis. Kirjaukset ovat tallessa.",
+  epaonnistui: v => "Laskenta epäonnistui: " + v,
+  uusiKuu: kk => "Uusi kuukausi on alkanut, mutta budjetti on vielä " + kk + "lta. Tuo uusi tiliote: Kirjaa → Tuo tiliote.",
+  vanhaTiliote: pvm => "Viimeisin tiliote " + pvm + " – tuo uusi (Kirjaa → Tuo tiliote), niin luku tarkentuu.",
+  odottaa: "odottaa laskentaa",
+  kirjaaOhje: "Kirjaukset tallentuvat puhelimeen heti. Kun ostos näkyy tuodulla tiliotteella, kirjaus yhdistyy siihen eikä sitä lasketa kahdesti. Käteisostos vähennetään käteisnostoistasi, joten sekään ei tule kahdesti.",
+  laskettu: "Laskettu tiliotteista.",
+  kuunPaatos: kk => `Tuo ${kk}n loppuun asti ulottuva tiliote (Kirjaa → Tuo tiliote), niin näet kuun lopputuloksen.`,
+  muutosOdottaa: "muutos odottaa tallennusta.",
+  rajatAsetuksissa: "Rajat asetetaan asetuksissa.",
+  ennuste: "ennusteen tahti",
+  saldoOdottaa: "annettu puhelimessa, tallentuu hetken kuluttua",
+  asetuksetTallennettu: "Asetukset tallennettu.",
+  tavoiteLasketaan: "Edistyminen lasketaan tiliotteista.",
+  budjettiPaivittyy: "Budjetti päivittyy hetken kuluttua.",
+  eiAsetuksia: "Asetuksia ei saatu laskettua. Avaa sovellus uudelleen.",
+  asetusOdottaa: "odottaa tallennusta.",
+  tunnitLasketaan: "Tuntien ja tulojen muutos lasketaan hetken kuluttua.",
+  asetuksetAlaosa: "Asetukset tallentuvat tähän puhelimeen. Kategorioiden hakusanat opetetaan luokittelemalla tuntemattomat kaupat Kirjaa-näkymässä.",
+};
+let pinTila = null;            // null = selvitetään, "valinta" = ensikäynnistys, "kirjaudu" = lukittu, "ok" = auki
+let pinKiire = false, nollausAuki = false;
+let tyhja = false;             // laskenta kertoi, ettei tiliotteita ole vielä tuotu
+let tyhjentynyt = false;       // aiemmin tallessa olleet tiedot katosivat (selaimen tallennustila tyhjennetty)
+let synkUudelleen = false;     // synkronoinnin aikana tuli uusia kirjauksia: lasketaan heti perään
+let luokittelu = null;         // GET /api/luokittelu: {tuntemattomat, kategoriat, uudet_tyypit}
+const ohitetut = new Set();    // tällä käyttökerralla ohitetut tuntemattomat kaupat
+let luokKiire = false, luokViesti = null, tuontiKiire = false, tuontiViesti = null;
+const AUKI_PV = 90;            // PIN kysytään uudelleen 90 päivän päästä (kuten palvelimen istunto)
+
+function odottavia(){ return jono.length + poistot.length + harkJono.length + asetusJono.length + (saldoJono ? 1 : 0); }
+function avattuVoimassa(){ const a = L.lue("avattu", null); return !!a && (Date.now() - new Date(a).getTime()) < AUKI_PV * 864e5; }
+function virheTekstiPaikallinen(e){
+  if (e && e.virhe) return PT.epaonnistui(e.virhe);                   // laskennan oma virheviesti
+  const m = String((e && e.message) || e);
+  if (/ei käynnistynyt/.test(m)) return PT.eiValmis;
+  return /^Laskenta/.test(m) ? m + " Kirjaukset ovat tallessa." : PT.epaonnistui(m);
+}
+async function kutsu(url, runko){   // POST/GET paikalliselle laskennalle; vastaus luetaan myös virhetilanteessa (400)
+  const r = await haku(url, runko === undefined ? {} : {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(runko)});
+  const v = await r.json().catch(() => ({}));
+  return {status: r.status, ok: r.ok, v: v || {}};
+}
+function tilaRiviPaikallinen(){
+  const n = odottavia();
+  return `<div class="tila"><span>Päivitetty ${esc(aikaTeksti(tila.luotu))}${tila.tiliote_pvm ? ` · tiliote ${esc(pvmTeksti(tila.tiliote_pvm))} asti` : ""}${n ? ` · ${n} muutos${n>1?"ta":""} odottaa` : ""}</span></div>`;
+}
+function tyhjentynytHuomio(nappi){
+  return `<div class="varoitus"><b>Puhelimeen tallennetut tiedot ovat kadonneet</b> (tiliotteet, asetukset ja kirjaukset).
+    Tuo tiliote uudelleen ja tarkista asetukset. Alla näkyvät viimeksi lasketut luvut, jotka eivät enää päivity.
+    ${nappi ? `<div style="height:8px"></div><button type="button" onclick="location.hash='#kirjaa'">Tuo tiliote</button>` : ""}</div>`;
+}
+function virheetPaikallinen(v){ return `<div class="varoitus">Kaikkea ei saatu laskettua (${v.map(esc).join("; ")}). Päiväbudjetti toimii.</div>`; }
+function tuntemattomatLista(){ return luokittelu ? luokittelu.tuntemattomat.filter(x => !ohitetut.has(x.nimi)) : []; }
+function tuntemattomatHuomioPaikallinen(){
+  const n = tuntemattomatLista().length;   // sama kuin Kirjaa-näkymän kortissa (ohitetut pois)
+  return n ? [`${n} ${n > 1 ? "tuntematonta kauppaa" : "tuntematon kauppa"} – luokittele Kirjaa-näkymässä`] : [];
+}
+
+// käynnistys: PIN-tila selville, sitten laskenta. Sovellus piirtyy heti puhelimeen tallennetusta tilasta.
+async function paikallinenAlku(){
+  if (avattuVoimassa()){ pinTila = "ok"; piirra(); synkronoi(!tila); }
+  try {
+    const {v} = await kutsu("/api/pin");
+    if (!v.asetettu){ pinTila = "valinta"; L.kirjoita("avattu", null); }
+    else if (pinTila !== "ok") pinTila = "kirjaudu";
+    viesti = null;
+  } catch(e){ if (pinTila !== "ok") viesti = virheTekstiPaikallinen(e); }
+  piirra();
+}
+async function pinToiminto(f){
+  if (pinKiire) return; pinKiire = true; piirra();
+  try { await f(); } catch(e){ viesti = virheTekstiPaikallinen(e); }
+  finally { pinKiire = false; piirra(); }
+}
+function avaa(){ L.kirjoita("avattu", new Date().toISOString()); pinTila = "ok"; nollausAuki = false; viesti = null; }
+function kirjauduPaikallinen(pin){
+  return pinToiminto(async () => {
+    const {ok, v} = await kutsu("/api/kirjaudu", {pin});
+    if (ok){ avaa(); synkronoi(!tila); } else viesti = v.virhe || "PIN-koodi ei kelpaa.";
+  });
+}
+window.valitsePin = function(e){
+  e.preventDefault();
+  const a = document.getElementById("pin").value, b = document.getElementById("pin_b").value;
+  if (!/^\d{4,}$/.test(a)){ viesti = "PIN-koodissa pitää olla vähintään 4 numeroa."; piirra(); return false; }
+  if (a !== b){ viesti = "PIN-koodit eivät täsmää. Kirjoita sama koodi kahdesti."; piirra(); return false; }
+  pinToiminto(async () => {
+    const {ok, v} = await kutsu("/api/pin", {pin: a});
+    if (ok){ avaa(); synkronoi(true); } else viesti = v.virhe || "PIN-koodia ei voitu tallentaa.";
+  });
+  return false;
+};
+window.nollaaPin = function(e){
+  e.preventDefault();
+  const vahvistus = document.getElementById("nollaus").value;
+  pinToiminto(async () => {
+    const {ok, v} = await kutsu("/api/pin/nollaa", {vahvistus});
+    if (ok){ L.kirjoita("avattu", null); pinTila = "valinta"; nollausAuki = false; viesti = "PIN-koodi nollattu. Valitse uusi."; }
+    else viesti = v.virhe || "Nollaus epäonnistui.";
+  });
+  return false;
+};
+window.avaaNollaus = function(){ nollausAuki = !nollausAuki; viesti = null; piirra(); };
+window.paikallinenAlku = paikallinenAlku;
+// epäonnistunut tai kaatunut laskenta käynnistetään uudelleen (paikallinen.js); toimivaa ei keskeytetä
+window.yritaUudelleenPaikallinen = function(){ if (window.paikallinenUudelleen) window.paikallinenUudelleen(); };
+
+function lukkoPaikallinen(){
+  const otsake = `<div class="brandi"><div class="nimi">${LOGO}Nuuka</div></div>`;
+  const huom = viesti ? `<div class="varoitus">${esc(viesti)}</div>` : "";
+  const nappi = (teksti) => `<button type="submit"${pinKiire ? " disabled" : ""}>${pinKiire ? "Tarkistetaan…" : teksti}</button>`;
+  if (pinTila === "valinta") return `${otsake}<div class="kortti paa"><div class="neule" aria-hidden="true"></div><h2>Valitse PIN-koodi</h2>${huom}
+    ${tyhjentynyt ? `<div class="varoitus">Puhelimeen tallennetut tiedot ovat kadonneet (PIN, tiliotteet, asetukset ja kirjaukset). Valitse PIN-koodi ja tuo tiliote uudelleen.</div>` : ""}
+    <form onsubmit="return valitsePin(event)" autocomplete="off" class="lomake">
+      <label class="ali" for="pin">PIN-koodi (vähintään 4 numeroa)</label>
+      <input id="pin" class="pieni" type="password" inputmode="numeric" autocomplete="new-password" required>
+      <label class="ali" for="pin_b">Sama uudelleen</label>
+      <input id="pin_b" class="pieni" type="password" inputmode="numeric" autocomplete="new-password" required>
+      <div style="height:14px"></div>${nappi("Tallenna PIN")}</form>
+    <p class="ali">PIN lukitsee Nuukan tässä puhelimessa. Kaikki tiedot pysyvät puhelimessa: mitään ei lähetetä minnekään.</p></div>`;
+  if (pinTila === "kirjaudu") return `${otsake}<div class="kortti"><h2>Syötä PIN-koodi</h2>${huom}
+    <form onsubmit="kirjaudu(document.getElementById('pin').value); return false;">
+      <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" required>
+      <div style="height:12px"></div>${nappi("Avaa")}</form>
+    <button type="button" class="linkkinappi" onclick="avaaNollaus()">Unohtuiko PIN?</button>
+    ${nollausAuki ? `<form onsubmit="return nollaaPin(event)" autocomplete="off" class="lomake">
+      <label class="ali" for="nollaus">Kirjoita NOLLAA, niin voit valita uuden PIN-koodin. Kirjaukset ja tiliotteet säilyvät.</label>
+      <input id="nollaus" class="pieni" type="text" autocapitalize="characters" autocomplete="off" placeholder="NOLLAA">
+      <div style="height:12px"></div><button type="submit"${pinKiire ? " disabled" : ""}>${pinKiire ? "Tarkistetaan…" : "Nollaa PIN"}</button></form>` : ""}
+    <p class="ali">PIN kysytään noin 3 kuukauden välein.</p></div>`;
+  return `${otsake}<div class="kortti"><h2>Nuuka</h2><p>${viesti ? esc(viesti) : "Avataan…"}</p>
+    ${viesti ? `<button onclick="viesti=null;yritaUudelleenPaikallinen();piirra();paikallinenAlku()">Yritä uudelleen</button>` : ""}</div>`;
+}
+// Ennen ensimmäistä tiliotetta (tai kun laskenta vielä käynnistyy): ei tilannekuvaa, joten tavallisia näkymiä ei voi piirtää.
+function ensiNakymaPaikallinen(s){
+  if (!tyhja) return `<div class="brandi"><div class="nimi">${LOGO}Nuuka</div></div><div class="kortti"><h2>Nuuka</h2>
+    <p>${viesti ? esc(viesti) : "Lasketaan budjettia…"}</p>
+    ${viesti && !synkKaynnissa ? `<button onclick="yritaUudelleenPaikallinen();synkronoi(true)">Yritä uudelleen</button>` : ""}</div>`;
+  if (s === "kirjaa") return `<h1>Tuo tiliote</h1>${tuontikortti()}`;
+  return `<div class="brandi"><div class="nimi">${LOGO}Nuuka</div></div>
+  <div class="kortti paa"><div class="neule" aria-hidden="true"></div><h2>Tervetuloa!</h2>
+    ${tyhjentynyt ? `<div class="varoitus">Puhelimen tallennustila on tyhjentynyt. Tuo tiliote uudelleen.</div>` : ""}
+    <p>Tuo ensimmäinen tiliote verkkopankista: Kirjaa → Tuo tiliote</p>
+    <button type="button" onclick="location.hash='#kirjaa'">Tuo tiliote</button>
+    <p class="ali">Nuuka laskee kaiken tässä puhelimessa. Tiliote ja kirjaukset eivät lähde puhelimesta minnekään.</p></div>`;
+}
+
+// ----- tiliotteen tuonti (Kirjaa-näkymän alaosa) -----
+function tuontikortti(){
+  const v = tuontiViesti;
+  return `<div class="kortti" id="tuonti"><h2>Tuo tiliote</h2>
+    ${v ? `<div class="${v.ok ? "ilmoitus" : "varoitus"}" aria-live="polite">${esc(v.teksti)}</div>` : ""}
+    <p class="ali">Lataa tiliote verkkopankista CSV-tiedostona ja valitse se tästä. Saman tiliotteen voi tuoda uudelleen: tapahtumat eivät tuplaannu.</p>
+    <input id="tiliote" class="tiedosto" type="file" accept=".csv,text/csv" onchange="tuoTiliote(this)"${tuontiKiire ? " disabled" : ""}>
+    <label for="tiliote" class="nappi${tuontiKiire ? " kiire" : ""}">${tuontiKiire ? "Tuodaan…" : "Valitse tiliote"}</label></div>`;
+}
+function base64(puskuri){
+  const tavut = new Uint8Array(puskuri); let s = "";
+  for (let i = 0; i < tavut.length; i += 0x8000) s += String.fromCharCode.apply(null, tavut.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+window.tuoTiliote = async function(input){
+  const tiedosto = input.files && input.files[0]; if (!tiedosto || tuontiKiire) return;
+  if (tiedosto.size > 5e6){ tuontiViesti = {ok: false, teksti: "Tiedosto on liian suuri tiliotteeksi (yli 5 Mt)."}; input.value = ""; piirra(); return; }
+  const ensimmainen = !tila;
+  tuontiKiire = true; tuontiViesti = {ok: true, teksti: "Tuodaan tiliotetta… Tämä voi kestää hetken."}; piirra();
+  try {
+    const {v} = await kutsu("/api/tiliote", {nimi: tiedosto.name, sisalto_b64: base64(await tiedosto.arrayBuffer())});
+    if (v.ok){
+      if (v.tila && v.tila.ok){ tila = v.tila; L.kirjoita("tila", tila); tyhja = false; tyhjentynyt = false; }
+      tuontiViesti = {ok: true, teksti: `Tiliote tuotu (${v.tulos}).` + (v.tuntemattomat ? ` ${v.tuntemattomat} ${v.tuntemattomat > 1 ? "tuntematonta kauppaa" : "tuntematon kauppa"} – luokittele yllä.` : "")};
+      await paivitaLuokittelu();
+      if (ensimmainen && tila) location.hash = "#tanaan";
+    } else tuontiViesti = {ok: false, teksti: v.virhe || "Tuonti epäonnistui."};
+  } catch(e){ tuontiViesti = {ok: false, teksti: virheTekstiPaikallinen(e)}; }
+  finally { tuontiKiire = false; input.value = ""; piirra(); }
+};
+
+// ----- tuntemattomien kauppojen luokittelu: yksi kerrallaan -----
+async function paivitaLuokittelu(){
+  try { const {ok, v} = await kutsu("/api/luokittelu"); if (ok && Array.isArray(v.tuntemattomat)){ luokittelu = v; piirraTaustalla(); } }
+  catch(e){ /* näytetään seuraavalla kerralla */ }
+}
+function luokittelukortti(){
+  const lista = tuntemattomatLista();
+  if (!lista.length) return luokViesti ? `<div class="ilmoitus">${esc(luokViesti)}</div>` : "";
+  const x = lista[0], L2 = luokittelu;
+  const esim = (x.esimerkit || []).map(e => `${pvmTeksti(e.pvm)} ${eur(Math.abs(e.summa), 2)}`).join(", ");
+  return `<div class="kortti" id="luokittelu"><h2>Tuntemattomat kaupat (${lista.length})</h2>
+    ${luokViesti ? `<div class="ilmoitus" aria-live="polite">${esc(luokViesti)}</div>` : ""}
+    <div class="rivi"><span><b>${esc(x.nimi)}</b><br><span class="pieni-teksti">${x.kpl} ${x.kpl > 1 ? "ostosta" : "ostos"}${esim ? " · " + esc(esim) : ""}</span></span>
+      <span><b>${eur(Math.abs(x.summa), 2)}</b></span></div>
+    <form onsubmit="return luokittele(event)" autocomplete="off" class="lomake" data-nimi="${esc(x.nimi)}">
+      <label class="ali" for="lk_kat">Kategoria</label>
+      <select id="lk_kat" onchange="document.getElementById('lk_uusi').hidden = this.value !== '__uusi'">
+        <option value="" selected disabled>Valitse…</option>
+        ${L2.kategoriat.map(k => `<option value="${esc(k)}">${esc(k)}</option>`).join("")}
+        <option value="__uusi">Uusi kategoria…</option></select>
+      <div id="lk_uusi" hidden>
+        <label class="ali" for="lk_nimi">Uuden kategorian nimi</label>
+        <input id="lk_nimi" class="pieni" type="text" maxlength="40" placeholder="esim. Harrastukset">
+        <label class="ali" for="lk_tyyppi">Millainen meno?</label>
+        <select id="lk_tyyppi">${L2.uudet_tyypit.map((t, i) => `<option value="${i + 1}">${esc(t)}</option>`).join("")}</select></div>
+      <label class="ali" for="lk_hs">Hakusana</label>
+      <input id="lk_hs" class="pieni" type="text" maxlength="40" value="${esc(x.ehdotus || "")}">
+      <p class="pieni-teksti" style="margin:6px 0 0">Kaikki kaupat, joiden nimessä on hakusana, menevät jatkossa tähän kategoriaan.</p>
+      <div class="paiva" style="margin-top:14px"><button type="submit"${luokKiire ? " disabled" : ""}>${luokKiire ? "Tallennetaan…" : "Tallenna"}</button>
+        <button type="button" onclick="ohitaTuntematon(this.closest('form').dataset.nimi)">Ohita</button></div></form></div>`;
+}
+window.ohitaTuntematon = function(nimi){ ohitetut.add(nimi); luokViesti = null; piirra(); };
+window.luokittele = async function(e){
+  e.preventDefault(); if (luokKiire) return false;
+  const lomake = e.target, nimi = lomake.dataset.nimi, valinta = document.getElementById("lk_kat").value;
+  const hakusana = document.getElementById("lk_hs").value.trim();
+  const runko = {nimi, kategoria: valinta, hakusana: hakusana || null};
+  if (!valinta){ luokViesti = "Valitse kategoria."; piirra(); return false; }
+  if (valinta === "__uusi"){
+    runko.kategoria = document.getElementById("lk_nimi").value.trim();
+    runko.uusi_tyyppi = Number(document.getElementById("lk_tyyppi").value);
+    if (!runko.kategoria){ luokViesti = "Anna uudelle kategorialle nimi."; piirra(); return false; }
+  }
+  luokKiire = true; piirra();
+  try {
+    const {v} = await kutsu("/api/luokittele", runko);
+    if (v.ok){
+      if (v.tila && v.tila.ok){ tila = v.tila; L.kirjoita("tila", tila); }
+      luokViesti = `${nimi} → ${runko.kategoria} (hakusana ${v.hakusana}).`;
+      await paivitaLuokittelu();
+    } else luokViesti = v.virhe || "Tallennus epäonnistui.";
+  } catch(err){ luokViesti = virheTekstiPaikallinen(err); }
+  finally { luokKiire = false; piirra(); }
+  return false;
+};
+// ---------- paikallinen tila: loppu ----------
+
+// ---------- ohjaus ----------
+window.valitseKat = function(k){ valittuKat = k; document.querySelectorAll(".chipit button").forEach(b => b.classList.toggle("valittu", b.dataset.k === k));
+  const v = document.getElementById("rajavihje"); if (v) v.innerHTML = rajavihje(k); };
+window.valitsePaiva = function(i){ valittuPaiva = i; document.querySelectorAll(".paiva.pv button").forEach((b,j) => b.classList.toggle("valittu", j === i)); };
+window.valitseVk = function(i){ valittuVk = i; piirra(); };
+window.valitseMaksu = function(k){ valittuKateinen = k; document.querySelectorAll(".paiva.maksu button").forEach((b,j) => b.classList.toggle("valittu", (j === 1) === k)); };
+window.tallenna = function(ev){
+  ev.preventDefault();
+  const raaka = document.getElementById("summa").value.replace(/[€\s ]/g,"").replace(",",".").replace("−","-");
+  const summa = Math.abs(parseFloat(raaka));
+  if (!(summa > 0 && summa < 10000)){ viesti = "Summa ei kelpaa – kirjoita esim. 12,50."; piirra(); return false; }
+  lisaaKirjaus(summa, valittuKat, document.getElementById("selite").value.trim(), valittuPaiva, valittuKateinen);
+  const kateisella = valittuKateinen; valittuPaiva = 0; valittuKateinen = false;
+  const t = laske(); viesti = `Kirjattu ${eur(summa,2)} (${lyhyt(valittuKat)}${kateisella ? ", käteinen" : ""}). Tänään jäljellä ${eur(t.toip ? Math.max(0, t.toip.pv) - t.tanaanK : t.tanaanJaljella)}.`;
+  if (summa >= 50 && tuntiTeksti(summa)) viesti += ` Se on ${tuntiTeksti(summa)}.`;
+  const rx = rajat(t).find(y => y.kategoria === valittuKat);
+  if (rx && rx.tila === "yli") viesti += ` ${lyhyt(valittuKat)}-raja ylittyi ${eur(-rx.jaljella)}.`;
+  else if (rx && rx.tila === "varoitus") viesti += ` ${lyhyt(valittuKat)}: rajasta jäljellä ${eur(rx.jaljella)}.`;
+  location.hash = "#tanaan"; piirra(); window.scrollTo(0, 0); synkronoi(false); return false;
+};
+window.synkronoi = synkronoi; window.kirjaudu = kirjaudu; window.poistaKirjaus = poistaKirjaus;
+
+// Yksittäisen kortin virhe ei saa pysäyttää koko näkymää (silloin sovellus näyttäisi jumittuneelta).
+function turva(f){ return function(){ try { return f.apply(this, arguments); }
+  catch(e){ console.error(f.name, e); return `<div class="varoitus">Osa näkymästä ei auennut (${esc(f.name)}: ${esc(e.message)}). Muu sovellus toimii.</div>`; } }; }
+["paakortti","tuntikysely","nuukaAani","vuosikortti","viikkokortti","kuunPaatosKortti","vuotokortti","rajakortti","harkintaTanaan",
+ "tavoiteTanaan","kaavio","arviomittari","tavoitekortti","varallisuuskortti","puskurikortti","vuosimenokortti","tulevaisuuskortti",
+ "harkintakortti","kirjauslomake","luokittelukortti","tuontikortti"].forEach(n => { try { eval(n + " = turva(" + n + ")"); } catch(e){} });
+let piirtoOdottaa = false;
+function kirjoittaa(){ const a = document.activeElement; return !!(a && a.matches && a.matches("input,select,textarea")); }
+// taustalla tapahtuva päivitys ei saa piirtää näkymää uudelleen kesken kirjoittamisen (kenttä tyhjenisi)
+function piirraTaustalla(){ if (kirjoittaa()){ piirtoOdottaa = true; return; } piirra(); }
+document.addEventListener("focusout", () => { if (piirtoOdottaa) setTimeout(() => { if (!kirjoittaa()){ piirtoOdottaa = false; piirra(); } }, 300); });
+function piirra(){
+  const s = (location.hash || "#tanaan").slice(1);
+  const el = document.getElementById("sisalto");
+  const nav = document.getElementById("nav");
+  document.querySelectorAll("nav a").forEach(a => a.classList.toggle("valittu", a.dataset.s === s));
+  if (PAIKALLINEN && pinTila !== "ok"){ nav.style.display = "none"; el.innerHTML = lukkoPaikallinen(); return; }
+  if (!tila && PAIKALLINEN){ document.body.dataset.kuu = ""; nav.style.display = tyhja ? "" : "none"; el.innerHTML = ensiNakymaPaikallinen(s); return; }
+  if (!tila){ nav.style.display = "none"; el.innerHTML = tarvitaanKirjautuminen ? nakymaKirjaudu()
+      : `<div class="kortti"><h2>Nuuka</h2><p>${viesti ? esc(viesti) : "Haetaan budjettia kotikoneelta…"}</p>
+         <p class="ali">Ensimmäinen käynnistys vaatii yhteyden kotikoneeseen kotiverkossa (sovellus käynnissä kotikoneella).</p>
+         <button onclick="synkronoi(true)">Yritä uudelleen</button></div>`; return; }
+  nav.style.display = "";
+  // kuun tila taustan hehkuun: miinus = veren punainen, plus = dollarin vihreä (toipumistilassa sen luvut)
+  try { const t = laske(), kk = t.toip ? t.toip.kkJaljella : t.kkJaljella;
+    document.body.dataset.kuu = tila.kk === ym(t.tanaan) ? (kk < 0 ? "miinus" : "plus") : ""; } catch(e){}
+  let html;
+  try { html = s === "kirjaa" ? nakymaKirjaa() : s === "viikot" ? nakymaViikot() : s === "kuukausi" ? nakymaKuukausi()
+    : s === "asetukset" ? nakymaAsetukset() : nakymaTanaan(); }
+  catch(e){ console.error(e); html = `<div class="varoitus"><b>Näkymä ei auennut.</b> ${esc(e.message)}<br>Kokeile toista välilehteä tai synkronoi uudelleen.</div>
+    ${PAIKALLINEN ? "" : `<button onclick="synkronoi(true)">Synkronoi</button>`}`; }
+  if (PAIKALLINEN && tyhjentynyt) html = s === "kirjaa" ? tyhjentynytHuomio(false) + html   // tuonti ei himmennetty
+    : tyhjentynytHuomio(true) + `<div class="himmea">${html}</div>`;
+  if (tarvitaanKirjautuminen) html = `<div class="varoitus">Kirjautuminen on vanhentunut – kirjaukset ovat tallessa puhelimessa.
+     <form onsubmit="kirjaudu(document.getElementById('pin2').value);return false;" style="margin-top:8px">
+     <input id="pin2" class="pieni" type="password" inputmode="numeric" placeholder="PIN-koodi"><div style="height:8px"></div><button type="submit">Kirjaudu</button></form></div>` + html;
+  el.innerHTML = html;
+}
+window.addEventListener("hashchange", () => { viesti = null; if (PAIKALLINEN) luokViesti = null; piirra(); });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible"){ piirraTaustalla(); synkronoi(false);
+  if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => {}); } });
+window.addEventListener("online", () => { if (!PAIKALLINEN) synkronoi(false); });
+// paikallisessa tilassa tiedot muuttuvat vain puhelimessa, joten minuutin välein lasketaan vain odottavat muutokset
+setInterval(() => { if (document.visibilityState === "visible" && (!PAIKALLINEN || odottavia())) synkronoi(false); }, 60000);
+setInterval(() => { if (document.visibilityState === "visible" && !document.activeElement.matches("input")) piirra(); }, 300000);
+if ("serviceWorker" in navigator){
+  // kun uusi versio otetaan käyttöön, sivu latautuu kerran uudelleen, jotta uudet ominaisuudet näkyvät heti
+  const oliVanha = !!navigator.serviceWorker.controller; let ladattu = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (oliVanha && !ladattu){ ladattu = true; location.reload(); } });
+  navigator.serviceWorker.register("sw.js", {updateViaCache: "none"}).then(r => r.update()).catch(() => {});
+}
+piirra(); if (PAIKALLINEN) paikallinenAlku(); else synkronoi(!tila);
+</script></body></html>

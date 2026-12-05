@@ -1,0 +1,168 @@
+"""Kotikoneen (Flask) ja puhelimen (Pyodide) yhteinen rajapinta.
+
+Jokainen funktio ottaa ja palauttaa JSON-kelpoista dataa, joten Flask kutsuu niitä suoraan ja puhelimen
+Web Worker samoin. Ei Flaskia, ei verkkoa.
+"""
+import datetime
+import hashlib
+import hmac
+import os
+import re
+import secrets
+import shutil
+import tempfile
+
+import budjetti as bu
+import kuluanalyysi as ka
+
+PIN_PUHELIN = "pin_paikallinen.txt"
+
+
+def _pin_polku():
+    return os.path.join(bu.DATA, PIN_PUHELIN)
+
+
+# ---------------------------------------------------------------- synkronointi ja tila
+
+def synkronoi(data):
+    """Pikakirjaukset, saldo, harkintalista ja asetukset yhdellä kertaa; palauttaa uuden tilannekuvan."""
+    data = data or {}
+    lisaa, poista = data.get("lisaa", []), data.get("poista", [])
+    lisatty, poistettu = bu.synkronoi(lisaa[:500] if isinstance(lisaa, list) else [],
+                                      poista[:500] if isinstance(poista, list) else [])
+    sal = data.get("saldo")
+    if isinstance(sal, dict):
+        try:
+            v, d = float(sal["summa"]), datetime.date.fromisoformat(str(sal["pvm"]))
+            if -1e6 < v < 1e7:
+                bu.tallenna_saldo(v, d)
+        except (KeyError, ValueError, TypeError):
+            pass
+    harkinta = bu.synkronoi_harkinta(data.get("harkinta", [])[:200]) if isinstance(data.get("harkinta"), list) else []
+    import asetusmuokkaus
+    asetukset = asetusmuokkaus.kasittele(data.get("asetukset", [])[:200]) if isinstance(data.get("asetukset"), list) else []
+    return dict(lisatty=lisatty, poistettu=poistettu, harkinta=harkinta, asetukset=asetukset, tila=bu.tilannekuva())
+
+
+def tila(tanaan=None):
+    return bu.tilannekuva(tanaan)
+
+
+# ---------------------------------------------------------------- tiliotteen tuonti ja luokittelu
+
+def tuo_tiliote(nimi, sisalto, tanaan=None):
+    """Tallentaa ladatun tiedoston tiliotteeksi, jos se on pankin CSV, ja laskee tiedot uudelleen."""
+    perus = os.path.basename(str(nimi or "").replace("\\", "/")) or "tiliote.csv"
+    if not perus.lower().endswith(".csv"):
+        perus += ".csv"
+    kansio = tempfile.mkdtemp(prefix="nuuka-tuonti-")
+    try:
+        with open(os.path.join(kansio, perus), "wb") as f:
+            f.write(sisalto)
+        tulokset = ka.tuo_tiliotteet(kansio, ika=36500)
+    finally:
+        shutil.rmtree(kansio, ignore_errors=True)
+    if not tulokset:
+        if bytes(sisalto[:4]) == b"PK\x03\x04":           # zip eli .xlsx: Excel-tiliote
+            return {"ok": False, "virhe": "Excel-tiliotteita ei voi lukea tässä laitteessa. Tallenna tiliote CSV-muodossa."}
+        return {"ok": False, "virhe": "Tiedosto ei ole pankin tiliote (CSV)."}
+    t = ka.paivita_tiedot(tanaan)
+    return {"ok": True, "tulos": "; ".join(x[1] for x in tulokset), "rivit": t["rivit"],
+            "tuntemattomat": t["tuntemattomat"], "tila": bu.tilannekuva(tanaan)}
+
+
+def luokittelu():
+    d = bu.lataa()
+    return {"tuntemattomat": ka.tuntemattomat(d["rivit"]), "kategoriat": ka.menokategoriat(d["meta"]),
+            "uudet_tyypit": [u[0] for u in ka.UUDET_MENOT]}
+
+
+def luokittele(nimi, kategoria, hakusana=None, uusi_tyyppi=None, tanaan=None):
+    """Tallentaa tuntemattomalle saajalle hakusanan kategoriaan. Uusi kategoria vain `uusi_tyyppi`llä."""
+    try:
+        if uusi_tyyppi is None:
+            _, meta = ka.lue_kategoriat()
+            if kategoria not in ka.menokategoriat(meta):
+                return {"ok": False, "virhe": f"Tuntematon kategoria: {kategoria}"}
+        elif isinstance(uusi_tyyppi, bool) or not isinstance(uusi_tyyppi, int) or not 1 <= uusi_tyyppi <= len(ka.UUDET_MENOT):
+            return {"ok": False, "virhe": "Tuntematon kategoriatyyppi"}
+        else:
+            uusi = str(kategoria or "").replace(";", "").replace(",", " ").strip().lower()   # kuten tallenna_luokitus
+            olemassa = [k for k in ka.lue_kategoriat()[1] if k.lower() == uusi]
+            if olemassa:
+                return {"ok": False, "virhe": f"Kategoria {olemassa[0]} on jo olemassa – valitse se listasta."}
+        hs = ka.tallenna_luokitus(nimi, kategoria, hakusana, uusi_tyyppi)
+    except ValueError as e:
+        return {"ok": False, "virhe": str(e)}
+    ka.paivita_tiedot(tanaan)
+    return {"ok": True, "hakusana": hs, "tila": bu.tilannekuva(tanaan)}
+
+
+# ---------------------------------------------------------------- puhelimen PIN
+
+def pin_asetettu():
+    return os.path.exists(_pin_polku())
+
+
+_X36 = bytes(x ^ 0x36 for x in range(256))
+_X5C = bytes(x ^ 0x5C for x in range(256))
+
+
+def _pbkdf2_sha256(salasana, suola, kierrokset):
+    """PBKDF2-HMAC-SHA256 (RFC 8018), 32 tavua. Pyodiden hashlibissa ei ole OpenSSL:ää eikä pbkdf2_hmac:ia."""
+    if len(salasana) > 64:
+        salasana = hashlib.sha256(salasana).digest()
+    avain = salasana.ljust(64, b"\0")
+    sisa, ulko = hashlib.sha256(avain.translate(_X36)), hashlib.sha256(avain.translate(_X5C))
+
+    def prf(viesti):
+        s = sisa.copy()
+        s.update(viesti)
+        u = ulko.copy()
+        u.update(s.digest())
+        return u.digest()
+
+    u = prf(suola + b"\x00\x00\x00\x01")
+    tulos = int.from_bytes(u, "big")
+    for _ in range(kierrokset - 1):
+        u = prf(u)
+        tulos ^= int.from_bytes(u, "big")
+    return tulos.to_bytes(32, "big")
+
+
+def _tiiviste(pin, suola):
+    pbkdf2 = getattr(hashlib, "pbkdf2_hmac", None)
+    if pbkdf2 is None:
+        return _pbkdf2_sha256(pin.encode("utf-8"), suola, 200_000)
+    return pbkdf2("sha256", pin.encode("utf-8"), suola, 200_000)
+
+
+def aseta_pin(pin):
+    if not isinstance(pin, str) or not re.fullmatch(r"\d{4,}", pin):
+        return {"ok": False, "virhe": "PIN-koodissa pitää olla vähintään 4 numeroa."}
+    suola = secrets.token_bytes(16)
+    rivi = f"{suola.hex()};{_tiiviste(pin, suola).hex()}"   # ennen avaamista: virhe ei saa jättää tyhjää PIN-tiedostoa
+    with open(_pin_polku(), "w") as f:
+        f.write(rivi)
+    return {"ok": True}
+
+
+def nollaa_pin(vahvistus):
+    """Unohtunut PIN (puhelin ilman kotikonetta): poistaa vain PIN-tiedoston, jotta käyttäjä voi valita uuden.
+    Tiedot säilyvät. PIN on sovelluslukko, ei salaus, joten nollaus ei paljasta mitään, mitä ei jo näkisi."""
+    if not isinstance(vahvistus, str) or vahvistus.strip().upper() != "NOLLAA":
+        return {"ok": False, "virhe": "Kirjoita NOLLAA vahvistukseksi."}
+    try:
+        os.remove(_pin_polku())
+    except FileNotFoundError:
+        pass
+    return {"ok": True}
+
+
+def tarkista_pin(pin):
+    try:
+        with open(_pin_polku()) as f:
+            suola, tiiviste = f.read().strip().split(";")
+        return hmac.compare_digest(_tiiviste(str(pin), bytes.fromhex(suola)), bytes.fromhex(tiiviste))
+    except (OSError, ValueError):
+        return False

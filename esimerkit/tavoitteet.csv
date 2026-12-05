@@ -1,0 +1,3 @@
+nimi;tyyppi;summa;takaraja;palvelu;alku;rahoitus;huomio
+# Sijoitustavoitteet. tyyppi: Kuukausi = sijoita summa joka kuukausi, Kertymä = sijoitettu yhteensä summa (takarajaan mennessä).
+# takaraja: 2027-12 (vain Kertymä, voi olla tyhjä). palvelu: tyhjä = kaikki sijoituspalvelut. rahoitus: Omat = opintolainan nostot vähennetään.

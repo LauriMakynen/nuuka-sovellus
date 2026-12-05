@@ -1,0 +1,27 @@
+tyyppi;kategoria;ryhma;tiivistelma;suunta;hakusanat
+# Ylhäältä alas: ensimmäinen osuva rivi ratkaisee. Hakusanat pilkulla eroteltuna, isot/pienet kirjaimet ovat samat.
+# Tuntemattomat kaupat luokitellaan Kirjaa-näkymässä, ja niiden hakusanat lisätään tähän.
+# tyyppi: Tulo, Meno, Palautus, Sijoitus, Luotto, Oma siirto, Sivuun (Sivuun = ei lasketa tuloksi eikä kuluksi)
+# ryhma (vain menoille): Toistuva tai Kertaluonteinen. tiivistelma: millä nimellä kategoria näkyy yhteenvedoissa.
+# suunta: + = vain rahaa sisään, - = vain rahaa ulos, tyhjä = molemmat.
+Tulo;Palkka;;;+;PALKKA
+Tulo;Opintotuki;;;+;OPINTOTUKI
+Tulo;Veronpalautus;;;+;VEROHALLINTO
+Luotto;Opintolainan nosto;;;+;NOSTO
+Oma siirto;Siirrot omien tilien välillä;;;;OMA TILISIIRTO
+Palautus;MobilePay kavereilta;;;+;MOBILEPAY
+Sijoitus;Sijoitukset;;;-;
+Meno;Asuminen;Toistuva;Asuminen;-;VUOKRA
+Meno;Ruokakauppa;Toistuva;Ruokakauppa;-;K-MARKET,K-SUPERMARKET,K-CITYMARKET,PRISMA,LIDL,S-MARKET,ALEPA
+Meno;Polttoaine;Toistuva;Liikkuminen;-;ST1,NESTE,ABC
+Meno;Liikenne ja pysäköinti;Toistuva;Liikkuminen;-;VR,HSL,EASYPARK
+Meno;Ravintolat ja kahvilat;Toistuva;Ravintolat ja kahvilat;-;HESBURGER,SUBWAY,KOTIPIZZA
+Meno;Tilaukset ja sovellukset;Toistuva;Tilaukset ja sovellukset;-;SPOTIFY,APPLE.COM
+Meno;Liikunta ja harrastukset;Toistuva;Liikunta ja harrastukset;-;
+Meno;Puhelin ja netti;Toistuva;Puhelin ja netti;-;ELISA,DNA,TELIA
+Meno;Matkat ja majoitus;Kertaluonteinen;Matkat ja majoitus;-;AIRBNB,BOOKING.COM
+Meno;Vakuutukset;Kertaluonteinen;Vakuutukset;-;
+Meno;Vaatteet ja ostokset;Toistuva;Muut pienet;-;
+Meno;Terveys;Toistuva;Muut pienet;-;APTEEKKI
+Meno;MobilePay kavereille;Toistuva;Muut pienet;-;MOB.PAY*
+Meno;Muut;Toistuva;Muut pienet;-;

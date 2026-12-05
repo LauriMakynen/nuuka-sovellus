@@ -1,0 +1,19 @@
+{
+ "koodi": [
+  "kuluanalyysi.py",
+  "budjetti.py",
+  "api.py",
+  "asetusmuokkaus.py",
+  "tekoaly.py"
+ ],
+ "esimerkit": [
+  "asetukset.csv",
+  "kategoriat.csv",
+  "kauppiaat.csv",
+  "poikkeukset.csv",
+  "rajat.csv",
+  "tavoitteet.csv",
+  "tilaukset.csv",
+  "vuosimenot.csv"
+ ]
+}
