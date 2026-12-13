@@ -77,6 +77,25 @@ def tuo_siirto(sisalto, tanaan=None):
     return siirto.pura_siirto(sisalto, tanaan)
 
 
+def varmuuskopio(tanaan=None):
+    """Varmuuskopio (siirtotiedoston muotoinen zip) tämän laitteen tiedoista base64-muodossa, ks.
+    siirto.tee_varmuuskopio."""
+    import base64
+    import siirto
+    tulos = siirto.tee_varmuuskopio(tanaan)
+    if not tulos["ok"]:
+        return tulos
+    return {"ok": True, "nimi": tulos["nimi"], "sisalto_b64": base64.b64encode(tulos["sisalto"]).decode("ascii"),
+            "tiliotteita": tulos["tiliotteita"], "kirjauksia": tulos["kirjauksia"],
+            "ohitetut": tulos["ohitetut"]}
+
+
+def varmuuskopio_tehty(tanaan=None):
+    """Kirjaa varmuuskopion tehdyksi (kutsutaan vasta, kun tallennus jakovalikolla tai latauksena onnistui)."""
+    import siirto
+    return {"ok": True, "pvm": siirto.merkitse_varmuuskopio(tanaan)}
+
+
 def luokittelu():
     d = bu.lataa()
     return {"tuntemattomat": ka.tuntemattomat(d["rivit"]), "kategoriat": ka.menokategoriat(d["meta"]),

@@ -100,6 +100,12 @@ def _nuuka_kasittele(polku, metodi, runko_json):
             return 400, {"ok": False, "virhe": "Tiedoston sisältö ei ole kelvollinen."}
         return tulos(api.tuo_siirto(sisalto))
 
+    def varmuuskopio():
+        return tulos(api.varmuuskopio())
+
+    def varmuuskopio_tehty():
+        return tulos(api.varmuuskopio_tehty())
+
     def luokittelu():
         return 200, api.luokittelu()
 
@@ -115,6 +121,8 @@ def _nuuka_kasittele(polku, metodi, runko_json):
         "/api/pin/nollaa": {"POST": pin_nollaa},
         "/api/tiliote": {"POST": tiliote},
         "/api/siirto": {"POST": siirto},
+        "/api/varmuuskopio": {"GET": varmuuskopio},
+        "/api/varmuuskopio/tehty": {"POST": varmuuskopio_tehty},
         "/api/luokittelu": {"GET": luokittelu},
         "/api/luokittele": {"POST": luokittele},
     }

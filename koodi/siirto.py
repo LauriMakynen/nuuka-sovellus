@@ -326,7 +326,57 @@ def pura_siirto(sisalto, tanaan=None):
             tiliotteita = sum(1 for _, t in tulokset if t and not t.startswith("jo tallessa"))
     finally:
         shutil.rmtree(valikansio, ignore_errors=True)
+    # tiedot vaihtuivat: vanha kopio ei enää vastaa niitä, joten sovellus pyytää uutta
+    try:
+        os.remove(os.path.join(bu.DATA, VARMUUSKOPIO_TIEDOSTO))
+    except OSError:
+        pass
     bu._valimuisti.update(avain=None, data=None)                 # tiedostot vaihtuivat: lasketaan uudelleen
     ka.paivita_tiedot(tanaan)
     return {"ok": True, "asetuksia": asetuksia, "tiliotteita": tiliotteita, "kirjauksia": kirjauksia,
             "tila": bu.tilannekuva(tanaan)}
+
+
+# ---------------------------------------------------------------- varmuuskopio puhelimessa
+
+VARMUUSKOPIO_TIEDOSTO = "varmuuskopio.json"                     # bu.DATA: viimeisimmän kopion päivä
+EI_VARMUUSKOPIOITAVAA = "Varmuuskopioitavaa ei vielä ole – tuo ensin tiliote."
+
+
+def tee_varmuuskopio(tanaan=None):
+    """Varmuuskopio tämän laitteen tiedoista. Sama zip kuin siirtotiedosto (tee_siirto, sama sallittujen lista: ei
+    PIN-koodeja, avaimia eikä varmenteita), joten se palautetaan pura_siirto-funktiolla. Zip tehdään
+    väliaikaiskansioon, joka poistetaan aina. Palauttaa {"ok", "nimi", "sisalto": bytes, "tiliotteita",
+    "kirjauksia", "ohitetut": [nimet, joita ei saatu mukaan]} tai {"ok": False, "virhe"}, jos tiliotteita ei ole."""
+    tanaan = tanaan or datetime.date.today()
+    kansio = tempfile.mkdtemp(prefix="nuuka-varmuuskopio-")
+    try:
+        polku = os.path.join(kansio, "varmuuskopio.zip")
+        tulos = tee_siirto(polku, kansio=ka.KANSIO)
+        if not tulos["tiliotteita"]:
+            return {"ok": False, "virhe": EI_VARMUUSKOPIOITAVAA}
+        with open(polku, "rb") as f:
+            sisalto = f.read()
+    finally:
+        shutil.rmtree(kansio, ignore_errors=True)
+    return {"ok": True, "nimi": "Nuuka-varmuuskopio-%s.zip" % tanaan.isoformat(), "sisalto": sisalto,
+            "tiliotteita": tulos["tiliotteita"], "kirjauksia": tulos["kirjauksia"],
+            "ohitetut": tulos["ohitetut"]}
+
+
+def merkitse_varmuuskopio(tanaan=None):
+    """Kirjaa varmuuskopion tehdyksi tänään (bu.DATA/varmuuskopio.json). Palauttaa päivän VVVV-KK-PP."""
+    pvm = (tanaan or datetime.date.today()).isoformat()
+    _kirjoita_atomisesti(os.path.join(bu.DATA, VARMUUSKOPIO_TIEDOSTO),
+                         json.dumps({"viimeisin": pvm}).encode("utf-8"))
+    return pvm
+
+
+def viimeisin_varmuuskopio():
+    """Viimeisimmän varmuuskopion päivä VVVV-KK-PP tai None (ei kopiota tai tiedosto on rikki)."""
+    try:
+        with open(os.path.join(bu.DATA, VARMUUSKOPIO_TIEDOSTO), encoding="utf-8") as f:
+            pvm = json.load(f)["viimeisin"]
+        return datetime.date.fromisoformat(pvm).isoformat()
+    except Exception:
+        return None

@@ -417,10 +417,21 @@ function rajatilanne(kkKat, rajat, paiva, dim){
   }).sort((a, b) => (jarj[a.tila] - jarj[b.tila]) || (b.osuus - a.osuus));
 }
 
+// varmuuskopiomuistutus (paikallinen tila): t = tilannekuva, tanaan = "VVVV-KK-PP". Päivät lasketaan paikallisina
+// kalenteripäivinä (parse() = keskiyö), joten kellonaika ei vaikuta. Ei tiliotteita (t.ok !== true) -> ei muistutusta.
+const VARMUUSKOPIO_PV = 14;
+function varmuuskopioMuistutus(t, tanaan){
+  if (!t || t.ok !== true) return null;
+  const v = t.varmuuskopio && t.varmuuskopio.viimeisin;
+  if (!v) return "Tee ensimmäinen varmuuskopio: Kuukausi → Varmuuskopio.";
+  const ika = Math.round((parse(tanaan) - parse(v)) / 864e5);
+  return ika > VARMUUSKOPIO_PV ? "Edellisestä varmuuskopiosta on " + ika + " päivää: Kuukausi → Varmuuskopio." : null;
+}
+
 // ---------- synkronointi kotikoneen kanssa ----------
 // Kotinäytön sovellus pysyy iPhonen muistissa päiviä, jolloin sivua ei ladata uudelleen eikä uusi versio tule perille.
 // Kotikone kertoo oman versionsa tilannekuvassa (tila.versio); jos se on uudempi kuin tämä sivu, sivu ladataan kerran.
-const SOVELLUSVERSIO = 30;
+const SOVELLUSVERSIO = 33;
 function tarkistaVersio(){
   if (!tila || !tila.versio || tila.versio <= SOVELLUSVERSIO || kirjoittaa()) return;
   let yritetty = null; try { yritetty = sessionStorage.getItem("ladattuVersio"); } catch(e){}
@@ -459,7 +470,7 @@ async function synkronoi(nayta){
     if (Array.isArray(vast.asetukset)){ const ok = new Set(vast.asetukset);
       asetusJono = asetusJono.filter(x => !(ok.has(x.id) && asLahetetyt.includes(x))); L.kirjoita("asetusJono", asetusJono); }
     saldoJono = null; L.kirjoita("saldoJono", null);
-    if (vast.tila && vast.tila.ok){ tila = vast.tila; L.kirjoita("tila", tila); tyhja = false; }
+    if (vast.tila && vast.tila.ok){ tila = vast.tila; L.kirjoita("tila", tila); tyhja = false; if (PAIKALLINEN) unohdaVkValmis(); }
     else if (PAIKALLINEN && vast.tila && vast.tila.ok === false){   // ei tiliotteita
       // Puhelimessa oli tiedot, laskennassa ei: iOS on todennäköisesti tyhjentänyt tallennustilan. Viimeisin tilannekuva
       // jätetään näkyviin (himmennettynä, huomion kanssa), kunnes tiliote tuodaan uudelleen.
@@ -570,7 +581,7 @@ function nakymaTanaan(){
   return `<div class="brandi"><div class="nimi">${LOGO}Nuuka</div>
     <div class="pvm">${VKPV[t.nyt.getDay()].replace(/^./, c=>c.toUpperCase())} ${t.nyt.getDate()}.${t.nyt.getMonth()+1}. · ${esc(tila.kk_nimi)}</div>
     <a href="#asetukset" class="ratas" aria-label="Asetukset">${RATAS}</a></div>
-  ${t.varoitukset.concat(PAIKALLINEN ? tuntemattomatHuomioPaikallinen() : []).map(v => `<div class="varoitus">${esc(v)}</div>`).join("")}
+  ${t.varoitukset.concat(PAIKALLINEN ? huomiotPaikallinen(t) : []).map(v => `<div class="varoitus">${esc(v)}</div>`).join("")}
   ${(tila.virheet || []).length ? PAIKALLINEN ? virheetPaikallinen(tila.virheet) : `<div class="varoitus">Kotikone ei saanut laskettua kaikkea (${tila.virheet.map(esc).join("; ")}). Päiväbudjetti toimii; tarkempi syy lokissa (Nuuka-valikko → 3).</div>` : ""}
   ${viesti ? `<div class="ilmoitus">${esc(viesti)}</div>` : ""}
   ${paakortti(t, pros)}
@@ -726,6 +737,7 @@ function nakymaKuukausi(){
   ${lisa(vuosimenokortti())}
   ${lisa(tila.sijoitukset ? tulevaisuuskortti() : "")}
   ${lisa(vuosikortti(false))}
+  ${lisa(PAIKALLINEN ? varmuuskopiokortti() : "")}
   <p class="ali" style="text-align:center"><a href="#asetukset">Muuta säästötavoitetta, rajoja ja tavoitteita → Asetukset</a></p>
   ${versioRivi()}`;
 }
@@ -1381,7 +1393,11 @@ const PT = {
   asetusOdottaa: "odottaa tallennusta.",
   tunnitLasketaan: "Tuntien ja tulojen muutos lasketaan hetken kuluttua.",
   siirtoOhje: "Tee tiedosto vanhan Nuukan valikosta: Siirrä puhelimeen.",
-  siirtoVahvistus: "Siirtotiedoston kategoriat, asetukset ja saldo korvaavat puhelimen omat. Tiliotteet ja kirjaukset yhdistetään. Jatketaanko?",
+  siirtoTaiVkOhje: "Tee tiedosto vanhan Nuukan valikosta (Siirrä puhelimeen) tai palauta aiemmin tekemäsi varmuuskopio.",
+  vkValmis: "Kopio on valmis. Napauta Tallenna kopio, niin jakovalikko aukeaa.",
+  siirtoVahvistus: "Tiedoston kategoriat, asetukset ja saldo korvaavat puhelimen omat. Tiliotteet ja kirjaukset yhdistetään. Jatketaanko?",
+  palautusVahvistus: "Varmuuskopion kategoriat, asetukset ja saldo korvaavat puhelimen omat. Tiliotteet ja kirjaukset yhdistetään, joten kopion jälkeen poistetut kirjaukset palaavat. Jatketaanko?",
+  palautettu: v => `Palautettu: ${v.tiliotteita} tiliotetta, ${v.asetuksia} asetustiedostoa, ${v.kirjauksia} kirjausta.`,
   siirretty: v => `Siirretty: ${v.tiliotteita} tiliotetta, ${v.asetuksia} asetustiedostoa, ${v.kirjauksia} kirjausta.`,
   asetuksetAlaosa: "Asetukset tallentuvat tähän puhelimeen. Kategorioiden hakusanat opetetaan luokittelemalla tuntemattomat kaupat Kirjaa-näkymässä.",
 };
@@ -1393,7 +1409,11 @@ let synkUudelleen = false;     // synkronoinnin aikana tuli uusia kirjauksia: la
 let luokittelu = null;         // GET /api/luokittelu: {tuntemattomat, kategoriat, uudet_tyypit}
 const ohitetut = new Set();    // tällä käyttökerralla ohitetut tuntemattomat kaupat
 let luokKiire = false, luokViesti = null, tuontiKiire = false, tuontiViesti = null;
-let siirtoKiire = false, siirtoViesti = null;   // siirtotiedoston tuonti (tervetulokortti ja tuontikortti)
+let siirtoKiire = false, siirtoViesti = null;   // siirtotiedoston tuonti (tervetulokortti, tuontikortti, varmuuskopio)
+let vkKiire = false, vkViesti = null, vkOhitetut = [];           // varmuuskopion teko (Kuukausi → Varmuuskopio)
+let vkValmis = null, vkValmisAika = 0, vkAjastin = null;   // tehty kopio (File), jota jakovalikko ei avannut ilman uutta napautusta
+const VK_VALMIS_MS = 5 * 60000;   // valmis kopio vanhenee 5 minuutissa tai kun uusi laskennan tulos tulee
+let pysyva = false, pysyvaPyydetty = false;     // navigator.storage.persist(): selain ei tyhjennä tallennusta itsestään
 const AUKI_PV = 90;            // PIN kysytään uudelleen 90 päivän päästä (kuten palvelimen istunto)
 
 function odottavia(){ return jono.length + poistot.length + harkJono.length + asetusJono.length + (saldoJono ? 1 : 0); }
@@ -1415,7 +1435,7 @@ function tilaRiviPaikallinen(){
 }
 function tyhjentynytHuomio(nappi){
   return `<div class="varoitus"><b>Puhelimeen tallennetut tiedot ovat kadonneet</b> (tiliotteet, asetukset ja kirjaukset).
-    Tuo tiliote uudelleen ja tarkista asetukset. Alla näkyvät viimeksi lasketut luvut, jotka eivät enää päivity.
+    Tuo tiliote uudelleen tai palauta varmuuskopio (Kuukausi → Varmuuskopio) ja tarkista asetukset. Alla näkyvät viimeksi lasketut luvut, jotka eivät enää päivity.
     ${nappi ? `<div style="height:8px"></div><button type="button" onclick="location.hash='#kirjaa'">Tuo tiliote</button>` : ""}</div>`;
 }
 function virheetPaikallinen(v){ return `<div class="varoitus">Kaikkea ei saatu laskettua (${v.map(esc).join("; ")}). Päiväbudjetti toimii.</div>`; }
@@ -1424,9 +1444,15 @@ function tuntemattomatHuomioPaikallinen(){
   const n = tuntemattomatLista().length;   // sama kuin Kirjaa-näkymän kortissa (ohitetut pois)
   return n ? [`${n} ${n > 1 ? "tuntematonta kauppaa" : "tuntematon kauppa"} – luokittele Kirjaa-näkymässä`] : [];
 }
+// Tänään-näkymän huomiolistaan: tuntemattomat kaupat ja varmuuskopiomuistutus (ei, jos tiedot ovat jo kadonneet)
+function huomiotPaikallinen(t){
+  const vk = tyhjentynyt ? null : varmuuskopioMuistutus(tila, t.tanaan);
+  return tuntemattomatHuomioPaikallinen().concat(vk ? [vk] : []);
+}
 
 // käynnistys: PIN-tila selville, sitten laskenta. Sovellus piirtyy heti puhelimeen tallennetusta tilasta.
 async function paikallinenAlku(){
+  pyydaPysyva();
   if (avattuVoimassa()){ pinTila = "ok"; piirra(); synkronoi(!tila); }
   try {
     const {v} = await kutsu("/api/pin");
@@ -1479,7 +1505,7 @@ function lukkoPaikallinen(){
   const huom = viesti ? `<div class="varoitus">${esc(viesti)}</div>` : "";
   const nappi = (teksti) => `<button type="submit"${pinKiire ? " disabled" : ""}>${pinKiire ? "Tarkistetaan…" : teksti}</button>`;
   if (pinTila === "valinta") return `${otsake}<div class="kortti paa"><div class="neule" aria-hidden="true"></div><h2>Valitse PIN-koodi</h2>${huom}
-    ${tyhjentynyt ? `<div class="varoitus">Puhelimeen tallennetut tiedot ovat kadonneet (PIN, tiliotteet, asetukset ja kirjaukset). Valitse PIN-koodi ja tuo tiliote uudelleen.</div>` : ""}
+    ${tyhjentynyt ? `<div class="varoitus">Puhelimeen tallennetut tiedot ovat kadonneet (PIN, tiliotteet, asetukset ja kirjaukset). Valitse PIN-koodi ja tuo tiliote uudelleen tai palauta varmuuskopio.</div>` : ""}
     <form onsubmit="return valitsePin(event)" autocomplete="off" class="lomake">
       <label class="ali" for="pin">PIN-koodi (vähintään 4 numeroa)</label>
       <input id="pin" class="pieni" type="password" inputmode="numeric" autocomplete="new-password" required>
@@ -1508,13 +1534,13 @@ function ensiNakymaPaikallinen(s){
   if (s === "kirjaa") return `<h1>Tuo tiliote</h1>${tuontikortti()}`;
   return `<div class="brandi"><div class="nimi">${LOGO}Nuuka</div></div>
   <div class="kortti paa"><div class="neule" aria-hidden="true"></div><h2>Tervetuloa!</h2>
-    ${tyhjentynyt ? `<div class="varoitus">Puhelimen tallennustila on tyhjentynyt. Tuo tiliote uudelleen.</div>` : ""}
+    ${tyhjentynyt ? `<div class="varoitus">Puhelimen tallennustila on tyhjentynyt. Tuo tiliote uudelleen tai palauta varmuuskopio.</div>` : ""}
     ${siirtoIlmoitus()}
     <p>Tuo ensimmäinen tiliote verkkopankista: Kirjaa → Tuo tiliote</p>
     <button type="button" onclick="location.hash='#kirjaa'">Tuo tiliote</button>
     <input id="siirto" class="tiedosto" type="file" accept=".zip,application/zip" onchange="tuoSiirto(this)"${siirtoKiire ? " disabled" : ""}>
-    <label for="siirto" class="nappi toissijainen${siirtoKiire ? " kiire" : ""}">${siirtoKiire ? "Siirretään…" : "Tuo siirtotiedosto vanhasta Nuukasta"}</label>
-    <p class="ali">${PT.siirtoOhje}</p>
+    <label for="siirto" class="nappi toissijainen${siirtoKiire ? " kiire" : ""}">${siirtoKiire ? "Siirretään…" : "Tuo siirtotiedosto tai varmuuskopio"}</label>
+    <p class="ali">${PT.siirtoTaiVkOhje}</p>
     <p class="ali">Nuuka laskee kaiken tässä puhelimessa. Tiliote ja kirjaukset eivät lähde puhelimesta minnekään.</p></div>`;
 }
 
@@ -1562,13 +1588,14 @@ window.tuoSiirto = async function(input){
   const tiedosto = input.files && input.files[0]; if (!tiedosto || siirtoKiire) return;
   if (tiedosto.size > 50e6){ siirtoViesti = {ok: false, teksti: "Tiedosto on liian suuri siirtotiedostoksi (yli 50 Mt)."}; input.value = ""; piirra(); return; }
   // tiliotteita on jo, kun laskettu tilannekuva on voimassa (tervetulokortti näkyy vain ilman sitä)
-  if (tila && !tyhja && !tyhjentynyt && !confirm(PT.siirtoVahvistus)){ input.value = ""; return; }
-  siirtoKiire = true; siirtoViesti = {ok: true, teksti: "Siirretään… Tämä voi kestää hetken."}; piirra();
+  const palautus = input.id === "siirto_v";   // Kuukausi → Varmuuskopio → Palauta varmuuskopiosta
+  if (tila && !tyhja && !tyhjentynyt && !confirm(palautus ? PT.palautusVahvistus : PT.siirtoVahvistus)){ input.value = ""; return; }
+  siirtoKiire = true; siirtoViesti = {ok: true, teksti: (palautus ? "Palautetaan…" : "Siirretään…") + " Tämä voi kestää hetken."}; piirra();
   try {
     const {v} = await kutsu("/api/siirto", {sisalto_b64: base64(await tiedosto.arrayBuffer())});
     if (v.ok){
       if (v.tila && v.tila.ok){ tila = v.tila; L.kirjoita("tila", tila); tyhja = false; tyhjentynyt = false; }
-      const teksti = PT.siirretty(v);
+      const teksti = palautus ? PT.palautettu(v) : PT.siirretty(v);
       siirtoViesti = {ok: true, teksti}; tuontiViesti = null; ohitetut.clear();
       await paivitaLuokittelu();
       if (tila){
@@ -1581,6 +1608,89 @@ window.tuoSiirto = async function(input){
   } catch(e){ siirtoViesti = {ok: false, teksti: virheTekstiPaikallinen(e)}; }
   finally { siirtoKiire = false; input.value = ""; piirra(); }
 };
+
+// ----- varmuuskopio: puhelimen tiedot zip-tiedostoksi jakovalikolla (sama muoto kuin siirtotiedosto) -----
+// Kopio ei lähde sovelluksesta itsestään: käyttäjä valitsee jakovalikosta, minne se tallennetaan.
+function pvmVuosi(s){ const d = parse(s); return d.getDate() + "." + (d.getMonth() + 1) + "." + d.getFullYear(); }
+function tavutBase64(s){ const b = atob(s), t = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) t[i] = b.charCodeAt(i); return t; }
+function pyydaPysyva(){   // kerran käynnistyksessä; virheet nielaistaan (kaikki selaimet eivät tue)
+  if (pysyvaPyydetty) return; pysyvaPyydetty = true;
+  const s = navigator.storage; if (!s) return;
+  Promise.resolve().then(() => s.persist ? s.persist() : null).catch(() => null)
+    .then(() => s.persisted ? s.persisted() : false)
+    .then(p => { if (p && !pysyva){ pysyva = true; piirraTaustalla(); } }).catch(() => {});
+}
+// Jakovalikko, jos selain osaa jakaa tiedostoja; muuten latauslinkki. Riippuvuudet voi antaa testissä (deps).
+// Palauttaa {merkitse: true, tapa: "jaettu"|"ladattu"} tai {merkitse: false}, kun käyttäjä sulki jakovalikon.
+async function jaaTaiLataa(tiedosto, deps){
+  const nav = (deps && deps.navigator) || navigator, doc = (deps && deps.document) || document, U = (deps && deps.URL) || URL;
+  const files = [tiedosto];
+  if (nav.canShare && nav.share && nav.canShare({files})){
+    try { await nav.share({files, title: "Nuuka-varmuuskopio"}); return {merkitse: true, tapa: "jaettu"}; }
+    catch(e){ if (e && e.name === "AbortError") return {merkitse: false}; throw e; }
+  }
+  const url = U.createObjectURL(tiedosto), a = doc.createElement("a");
+  a.href = url; a.download = tiedosto.name; a.style.display = "none";
+  doc.body.appendChild(a); a.click(); doc.body.removeChild(a);
+  setTimeout(() => U.revokeObjectURL(url), 60000);
+  return {merkitse: true, tapa: "ladattu"};
+}
+// Valmis kopio (NotAllowedError) unohdetaan 5 minuutin päästä tai uuden laskennan tuloksen tullessa: tiedot ovat voineet muuttua.
+function unohdaVkValmis(){
+  if (vkAjastin){ clearTimeout(vkAjastin); vkAjastin = null; }
+  if (!vkValmis) return false;
+  vkValmis = null; if (vkViesti && vkViesti.teksti === PT.vkValmis) vkViesti = null;
+  return true;
+}
+function vkValmisVoimassa(){   // iOS pysäyttää ajastimet taustalla, joten ikä tarkistetaan myös käytettäessä
+  if (vkValmis && Date.now() - vkValmisAika > VK_VALMIS_MS) unohdaVkValmis();
+  return vkValmis;
+}
+function sailytaVkValmis(tiedosto){
+  unohdaVkValmis();
+  vkValmis = tiedosto; vkValmisAika = Date.now(); vkViesti = {ok: true, teksti: PT.vkValmis};
+  vkAjastin = setTimeout(() => { if (unohdaVkValmis()) piirraTaustalla(); }, VK_VALMIS_MS);
+}
+window.teeVarmuuskopio = async function(){
+  if (vkKiire) return; vkKiire = true; vkViesti = null; piirra();
+  let tiedosto = vkValmisVoimassa();
+  try {
+    if (!tiedosto){
+      const {ok, v} = await kutsu("/api/varmuuskopio");
+      if (!ok || !v.ok){ vkViesti = {ok: false, teksti: v.virhe || "Varmuuskopio epäonnistui."}; return; }
+      tiedosto = new File([tavutBase64(v.sisalto_b64)], v.nimi, {type: "application/zip"});
+      vkOhitetut = v.ohitetut || [];
+    }
+    unohdaVkValmis();
+    const r = await jaaTaiLataa(tiedosto);
+    if (!r.merkitse) return;                 // jakovalikko suljettiin: ei merkintää eikä virheilmoitusta
+    const teksti = r.tapa === "jaettu" ? "Varmuuskopio tallennettu." : "Varmuuskopio ladattu.";
+    try {
+      const {ok, v} = await kutsu("/api/varmuuskopio/tehty", {});
+      if (!ok || !v.ok) throw new Error(v.virhe || "merkintä epäonnistui");
+      tila.varmuuskopio = {viimeisin: v.pvm}; L.kirjoita("tila", tila);
+      vkViesti = {ok: true, teksti};
+    } catch(e){ vkViesti = {ok: false, teksti: teksti + " Päivää ei saatu merkittyä, joten muistutus voi vielä näkyä."}; }
+  } catch(e){
+    // iOS avaa jakovalikon vain napautuksesta: jos kopion teko kesti, pyydetään uusi napautus valmiille kopiolle
+    if (e && e.name === "NotAllowedError" && tiedosto) sailytaVkValmis(tiedosto);
+    else vkViesti = {ok: false, teksti: virheTekstiPaikallinen(e)};
+  } finally { vkKiire = false; piirra(); }
+};
+function varmuuskopiokortti(){
+  const vk = tila && tila.varmuuskopio, v = vkViesti;
+  return `<div class="kortti" id="varmuuskopio"><h2>Varmuuskopio</h2>
+    ${v ? `<div class="${v.ok ? "ilmoitus" : "varoitus"}" aria-live="polite">${esc(v.teksti)}</div>` : ""}
+    <p class="ali">Tiedot ovat vain tässä puhelimessa. Tallenna kopio esimerkiksi Tiedostot-sovellukseen.</p>
+    <div class="rivi"><span>Edellinen kopio</span><span>${vk && vk.viimeisin ? esc(pvmVuosi(vk.viimeisin)) : "ei vielä"}</span></div>
+    ${pysyva ? `<div class="rivi"><span>Tallennustila</span><span>pysyvä</span></div>` : ""}
+    <div style="height:12px"></div>
+    <button type="button" onclick="teeVarmuuskopio()"${vkKiire ? " disabled" : ""}>${vkKiire ? "Tehdään…" : vkValmisVoimassa() ? "Tallenna kopio" : "Tee varmuuskopio"}</button>
+    ${vkOhitetut.length ? `<div class="varoitus">Kopiosta jäi pois: ${esc(vkOhitetut.join(", "))}</div>` : ""}
+    ${siirtoIlmoitus()}
+    <input id="siirto_v" class="tiedosto" type="file" accept=".zip,application/zip" onchange="tuoSiirto(this)"${siirtoKiire ? " disabled" : ""}>
+    <label for="siirto_v" class="linkkinappi${siirtoKiire ? " kiire" : ""}">${siirtoKiire ? "Palautetaan…" : "Palauta varmuuskopiosta"}</label></div>`;
+}
 
 // ----- tuntemattomien kauppojen luokittelu: yksi kerrallaan -----
 async function paivitaLuokittelu(){
@@ -1669,7 +1779,7 @@ function turva(f){ return function(){ try { return f.apply(this, arguments); }
   catch(e){ console.error(f.name, e); return `<div class="varoitus">Osa näkymästä ei auennut (${esc(f.name)}: ${esc(e.message)}). Muu sovellus toimii.</div>`; } }; }
 ["paakortti","tuntikysely","nuukaAani","vuosikortti","viikkokortti","kuunPaatosKortti","vuotokortti","rajakortti","harkintaTanaan",
  "tavoiteTanaan","kaavio","arviomittari","tavoitekortti","varallisuuskortti","puskurikortti","vuosimenokortti","tulevaisuuskortti",
- "harkintakortti","kirjauslomake","luokittelukortti","tuontikortti"].forEach(n => { try { eval(n + " = turva(" + n + ")"); } catch(e){} });
+ "harkintakortti","kirjauslomake","luokittelukortti","tuontikortti","varmuuskopiokortti"].forEach(n => { try { eval(n + " = turva(" + n + ")"); } catch(e){} });
 let piirtoOdottaa = false;
 function kirjoittaa(){ const a = document.activeElement; return !!(a && a.matches && a.matches("input,select,textarea")); }
 // taustalla tapahtuva päivitys ei saa piirtää näkymää uudelleen kesken kirjoittamisen (kenttä tyhjenisi)

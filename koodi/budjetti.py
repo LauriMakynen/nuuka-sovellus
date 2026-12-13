@@ -380,10 +380,12 @@ def tilannekuva(tanaan=None):
     vuosi = osa("vuosikatsaus", _vuosi)
     vuodot = osa("rahavuodot", lambda: ka.vuototarkistus(rivit, meta, aset, data["tilconf"]))
     rajat = osa("rajat", lambda: dict(rajat=ka.lue_rajat(), ehdotukset=ka.rajaehdotukset(rivit, meta, aset, kk_nyt)))
-    import asetusmuokkaus   # (täällä, koska asetusmuokkaus ja tekoaly tuovat budjetti-moduulin)
+    import asetusmuokkaus   # (täällä, koska asetusmuokkaus, tekoaly ja siirto tuovat budjetti-moduulin)
     import tekoaly
+    import siirto
     asetukset = osa("asetukset", lambda: asetusmuokkaus.asetustiedot(rivit, meta, aset, data["tilconf"], tanaan))
-    return dict(ok=True, virheet=virheet, tekoaly=osa("tekoäly", tekoaly.tilannekuvaan), asetukset=asetukset, sijoitukset=sijoitukset, tavoitteet=tavoitteet, katsaus=katsaus, viikkokatsaus=viikkokatsaus, vuosi=vuosi, vuodot=vuodot, rajat=rajat,
+    return dict(ok=True, virheet=virheet, tekoaly=osa("tekoäly", tekoaly.tilannekuvaan),
+                varmuuskopio=osa("varmuuskopio", lambda: dict(viimeisin=siirto.viimeisin_varmuuskopio()), dict(viimeisin=None)), asetukset=asetukset, sijoitukset=sijoitukset, tavoitteet=tavoitteet, katsaus=katsaus, viikkokatsaus=viikkokatsaus, vuosi=vuosi, vuodot=vuodot, rajat=rajat,
                 harkinta=osa("harkinta", harkintatiedot), sijoitustuotto=aset.get("sijoitustuotto", 6.0), puskuri=puskuri, vuosimenot=vuosimenot, luotu=datetime.datetime.now().isoformat(timespec="minutes"), kk=M, kk_nimi=ka.kk_nimi(M),
                 lompakko_alku=t["lompakko_alku"], varallisuus=varat, versio=sovellusversio(),
                 palkka=osa("palkkamuistutus", lambda: palkkamuistutus(rivit, aset, (tavoitteet or {}).get("kk_tarve"), kk_nyt)),
