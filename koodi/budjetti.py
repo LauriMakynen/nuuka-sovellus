@@ -233,6 +233,8 @@ def tilanne(tanaan=None):
     # kuun alusta sukanvarteen jäänyt (+) tai ylitetty (−): tasainen tahti eilisiltaan asti − käytetty ennen tätä päivää
     saastossa = koko * (tanaan.day - 1) / dim - ennen_tanaan
     tanaan_jaljella = pv_budjetti - tanaan_kaytetty
+    # huomisesta alkaen päivässä (Tänään-kortti, kun tämä päivä on ylitetty): paivia sisältää tämän päivän
+    huomisesta = lambda jaljella: jaljella / (paivia - 1) if paivia > 1 else None
     # toipumistila: säästötavoite ei enää täyty, vaikka loppukuussa ei kuluisi mitään -> uusi tavoite on nollatulos
     toipuminen = None
     if pb["kohde"] == M and koko - ennen_tanaan < -0.005:
@@ -249,6 +251,7 @@ def tilanne(tanaan=None):
     if toipuminen:
         toipuminen["vk_budjetti"] = (toipuminen["koko"] - ennen_vk) / (dim - vk_alku.day + 1) * ((vk_loppu - vk_alku).days + 1)
         toipuminen.update(vk_jaljella=toipuminen["vk_budjetti"] - vk_kaytetty, kk_jaljella=toipuminen["koko"] - kaytetty)
+        toipuminen["huomisesta"] = huomisesta(toipuminen["kk_jaljella"])
     vk_kat = defaultdict(float)
     for t in tapahtumat:
         if t["pvm"] >= vk_alku:
@@ -265,7 +268,7 @@ def tilanne(tanaan=None):
         k["tasmatty"] = k["id"] in tasm
     rajat = ka.rajatilanne(dict(kk_kat), ka.lue_rajat(), tanaan.day, dim)
     return dict(ok=True, toipuminen=toipuminen, lompakko=lomp["jaljella"], lompakko_alku=lomp_alku, rajat=rajat, saastossa=saastossa, tanaan=tanaan, kk=ka.kk_nimi(M), dim=dim, paivia=paivia, koko=koko, kaytetty=kaytetty,
-                kk_jaljella=koko - kaytetty, pv_budjetti=pv_budjetti, tanaan_kaytetty=tanaan_kaytetty,
+                kk_jaljella=koko - kaytetty, huomisesta=huomisesta(koko - kaytetty), pv_budjetti=pv_budjetti, tanaan_kaytetty=tanaan_kaytetty,
                 tanaan_jaljella=tanaan_jaljella, vk_alku=vk_alku, vk_loppu=vk_loppu, vk_budjetti=vk_budjetti,
                 vk_kaytetty=vk_kaytetty, vk_jaljella=vk_budjetti - vk_kaytetty,
                 vk_kat=sorted(vk_kat.items(), key=lambda kv: -kv[1]),
@@ -427,16 +430,24 @@ def sovellusversio():
 
 
 def budjettirivit(pb):
-    """Budjettilaskelma riveinä puhelimelle: tulot → muuttuviin menoihin (sama sisältö kuin Excelin laskelmassa)."""
-    rivit = [("Odotetut tulot", pb["tulot"])]
+    """Budjettilaskelma riveinä puhelimelle ("Mistä budjetti tulee"): tulot → arkeen koko kuussa. Sama sisältö kuin
+    Excelin laskelmassa, mutta arkikielellä ilman tiedosto- ja asetusnimiä; etumerkki on summassa."""
+    rivit = [("Tulot", pb["tulot"])]
     if pb["palautukset"]:
-        rivit.append(("+ Palautukset (MobilePay, hyvitykset)", pb["palautukset"]))
-    rivit += [("− Kiinteät menot", -pb["kiinteat"]), ("− Säästötavoite", -pb["tavoite"])]
+        rivit.append(("Palautukset ja hyvitykset", pb["palautukset"]))
+    rivit += [("Vuokra, puhelin ja tilaukset", -pb["kiinteat"]), ("Säästöön", -pb["tavoite"])]
     if pb["kerta"]:
-        rivit.append(("− Kertaluonteiset menot", -pb["kerta"]))
+        rivit.append(("Kertaluonteiset menot", -pb["kerta"]))
     if pb["varaus"]:
-        rivit.append(("− Varaus (asetukset)", -pb["varaus"]))
-    return rivit + ka.budjettirivit_oikaisuista(pb["oikaisut"])
+        rivit.append(("Varaus muihin menoihin", -pb["varaus"]))
+    # oikaisujen nimet ovat Exceliä ja päätettä varten etumerkillisiä ja kertovat tiedoston ("− … (vuosimenot.csv)")
+    return rivit + [(_arkikielella(n), v) for n, v in ka.budjettirivit_oikaisuista(pb["oikaisut"])]
+
+
+def _arkikielella(nimi):
+    """Excelin/päätteen oikaisurivin nimi puhelimeen: ei etumerkkiä eikä tiedostonimeä."""
+    nimi = nimi.lstrip("−+ ")
+    return "Varaus vuosilaskuihin" if nimi.startswith("Vuosimenojen varaus") else nimi
 
 
 def synkronoi(lisattavat, poistettavat):
