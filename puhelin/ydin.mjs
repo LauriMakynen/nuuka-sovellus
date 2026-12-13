@@ -47,7 +47,8 @@ import os, sys
 os.environ["KULUANALYYSI_DATA"] = _nuuka_polut["data"]
 os.environ["SAASTO_DATA"] = _nuuka_polut["sovellus"]
 os.environ["NUUKA_EI_TUONTIA"] = "1"     # puhelimessa ei ole Latauksia; tiliote tuodaan /api/tiliote-kutsulla
-os.environ["NUUKA_EI_TEKOALYA"] = "1"    # viikkokommentti ei ole vielä käytössä puhelimessa
+# Viikkokommentti: Python ei tee puhelimessa verkkokutsuja; se rakentaa pyynnön (/api/tekoaly/pyynto), jonka selain
+# lähettää vain, kun käyttäjä on kytkenyt kommentin päälle ja antanut avaimen (oletuksena pois).
 if _nuuka_polut["koodi"] not in sys.path:
     sys.path.insert(0, _nuuka_polut["koodi"])
 del _nuuka_polut
@@ -113,6 +114,18 @@ def _nuuka_kasittele(polku, metodi, runko_json):
         return tulos(api.luokittele(runko.get("nimi"), runko.get("kategoria"), runko.get("hakusana"),
                                     runko.get("uusi_tyyppi")))
 
+    def tekoaly_pyynto():
+        return 200, api.tekoaly_pyynto()
+
+    def tekoaly_vastaus():
+        return tulos(api.tekoaly_vastaus(runko.get("viikko"), runko.get("vastaus")))
+
+    def tekoaly_virhe():
+        return tulos(api.tekoaly_virhe(runko.get("viikko"), runko.get("virhe")))
+
+    def tekoaly_asetus():
+        return tulos(api.tekoaly_asetus(runko.get("paalla") is True, runko.get("avain")))
+
     reitit = {
         "/api/tila": {"GET": tila},
         "/api/synkronoi": {"POST": synkronoi},
@@ -125,6 +138,10 @@ def _nuuka_kasittele(polku, metodi, runko_json):
         "/api/varmuuskopio/tehty": {"POST": varmuuskopio_tehty},
         "/api/luokittelu": {"GET": luokittelu},
         "/api/luokittele": {"POST": luokittele},
+        "/api/tekoaly/pyynto": {"GET": tekoaly_pyynto},
+        "/api/tekoaly/vastaus": {"POST": tekoaly_vastaus},
+        "/api/tekoaly/virhe": {"POST": tekoaly_virhe},
+        "/api/tekoaly/asetus": {"POST": tekoaly_asetus},
     }
     if polku not in reitit:
         status, r = 404, {"virhe": "Tuntematon osoite: " + polku}

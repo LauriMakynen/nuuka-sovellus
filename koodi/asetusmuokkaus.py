@@ -196,11 +196,30 @@ def kasittele(muutokset):
         kirjanpito[tunnus] = muutettu
         kirjanpito[f"_tiedosto:{tiedosto}"] = os.path.getmtime(polku) if os.path.exists(polku) else 0
     if muutokset:
-        tmp = MUUTOKSET + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(kirjanpito, f, ensure_ascii=False, indent=0)
-        os.replace(tmp, MUUTOKSET)
+        _tallenna_muutokset(kirjanpito)
     return kasitelty
+
+
+def _tallenna_muutokset(kirjanpito):
+    tmp = MUUTOKSET + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(kirjanpito, f, ensure_ascii=False, indent=0)
+    os.replace(tmp, MUUTOKSET)
+
+
+def aseta_suoraan(avain, arvo):
+    """Kirjoittaa asetukset.csv:n rivin suoraan (esim. tekoaly, jota ei muokata asetusjonon kautta). Jos tiedostoa ei
+    ole muokattu käsin oman edellisen kirjoituksen jälkeen, oma kirjoitusaika päivitetään, jotta tämä kirjoitus ei
+    näytä käsin tehdyltä muokkaukselta ja ohita puhelimen odottavia asetusmuutoksia. Jos omaa kirjoitusta ei ole vielä
+    kirjattu lainkaan (esim. uusi puhelin, jossa asetukset.csv on pohjasta), tämä kirjoitus kirjataan omaksi."""
+    polku = os.path.join(ka.KANSIO, "asetukset.csv")
+    kirjanpito = _lue_muutokset()
+    tunnus = "_tiedosto:asetukset.csv"
+    koskematon = (tunnus not in kirjanpito or not os.path.exists(polku)
+                  or os.path.getmtime(polku) <= kirjanpito[tunnus] + 1)
+    if paivita_csv(polku, TIEDOSTOT["asetus"][1], avain, {"arvo": arvo}) and koskematon:
+        kirjanpito[tunnus] = os.path.getmtime(polku)
+        _tallenna_muutokset(kirjanpito)
 
 
 # ---------------------------------------------------------------- nykyiset asetukset puhelimelle

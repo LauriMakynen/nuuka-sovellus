@@ -96,6 +96,49 @@ def varmuuskopio_tehty(tanaan=None):
     return {"ok": True, "pvm": siirto.merkitse_varmuuskopio(tanaan)}
 
 
+# ---------------------------------------------------------------- Clauden viikkokommentti puhelimesta
+# Python päättää, tarvitaanko kommentti, ja rakentaa pyynnön (tekoaly.py); selain lähettää sen ja antaa vastauksen
+# takaisin. Avain annetaan selaimelle vain pyynnön lähettämistä varten, ei koskaan tilannekuvassa.
+
+def tekoaly_pyynto(tanaan=None):
+    import tekoaly
+    d = bu.lataa()
+    t = tekoaly.tarvitaan(d["rivit"], d["meta"], d["aset"], tanaan) if d and d["rivit"] else None
+    if not t:
+        return {"tarvitaan": False}
+    tekoaly.merkitse_lahetettavaksi(t["viikko"], t["tiedot"])
+    return {"tarvitaan": True, "viikko": t["viikko"], "runko": t["runko"], "avain": tekoaly.avain()}
+
+
+def tekoaly_vastaus(viikko, vastaus, tanaan=None):
+    """Claude-vastaus selaimelta. "Lähetetyiksi" tallennetaan ne luvut, jotka Python antoi pyyntöön (tekoaly_pyynto),
+    joten kommentin yhteydessä näkyy aina täsmälleen se, mitä lähetettiin, eikä mitään, mitä selain olisi lisännyt."""
+    import tekoaly
+    d = bu.lataa()
+    v = tekoaly._valmis_viikko(d["rivit"], d["meta"], d["aset"], tanaan) if d and d["rivit"] else None
+    tiedot = tekoaly.odottavat_tiedot(viikko)
+    if not v or v["alku"] != viikko or tiedot is None:
+        return {"ok": False, "virhe": "Viikko on vaihtunut; kommentti pyydetään uudelleen."}
+    if not tekoaly.tallenna_vastaus(viikko, tiedot, vastaus):
+        return {"ok": False, "virhe": "Claude ei antanut kommenttia.", "tila": bu.tilannekuva(tanaan)}
+    return {"ok": True, "tila": bu.tilannekuva(tanaan)}
+
+
+def tekoaly_virhe(viikko, virhe):
+    import tekoaly
+    tekoaly.merkitse_epaonnistui(str(viikko or "")[:10], str(virhe or "virhe"))
+    return {"ok": True}
+
+
+def tekoaly_asetus(paalla, avain=None, tanaan=None):
+    import tekoaly
+    try:
+        tekoaly.aseta(bool(paalla), avain if isinstance(avain, str) else None)
+    except ValueError as e:
+        return {"ok": False, "virhe": str(e)}
+    return {"ok": True, "tila": bu.tilannekuva(tanaan)}
+
+
 def luokittelu():
     d = bu.lataa()
     return {"tuntemattomat": ka.tuntemattomat(d["rivit"]), "kategoriat": ka.menokategoriat(d["meta"]),

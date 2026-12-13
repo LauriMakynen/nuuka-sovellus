@@ -293,6 +293,9 @@ def pura_siirto(sisalto, tanaan=None):
     except _Hylatty as e:
         return {"ok": False, "virhe": str(e)}
     asetuksia = tiliotteita = kirjauksia = 0
+    # Clauden viikkokommentti pysyy puhelimen omana valintana: siirto tai palautus ei kytke sitä päälle (avain on vain
+    # puhelimessa, eikä sitä siirretä). Jos puhelimessa ei ole riviä, tuodaan "pois".
+    tekoaly_ennen = str(ka.lue_asetukset().get("tekoaly") or "pois")
     # Väliaikaiskansio datakansioon (piste alussa: tiliotteiden luku ei näe sitä), jotta tiliotteiden siirto
     # pysyy samassa tiedostojärjestelmässä (puhelimessa IDBFS).
     os.makedirs(ka.KANSIO, exist_ok=True)
@@ -303,6 +306,10 @@ def pura_siirto(sisalto, tanaan=None):
         for laji, nimi, tavut in jasenet:
             if laji == "data":
                 _kirjoita_atomisesti(os.path.join(ka.KANSIO, nimi), tavut)
+                if nimi == "asetukset.csv":
+                    import asetusmuokkaus
+                    asetusmuokkaus.paivita_csv(os.path.join(ka.KANSIO, nimi), asetusmuokkaus.TIEDOSTOT["asetus"][1],
+                                               "tekoaly", {"arvo": tekoaly_ennen})
                 asetuksia += 1
             elif laji == "sovellus":
                 if nimi in ("pikakirjaukset.csv", "harkinta.csv"):

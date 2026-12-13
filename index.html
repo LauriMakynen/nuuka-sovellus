@@ -431,7 +431,7 @@ function varmuuskopioMuistutus(t, tanaan){
 // ---------- synkronointi kotikoneen kanssa ----------
 // Kotinäytön sovellus pysyy iPhonen muistissa päiviä, jolloin sivua ei ladata uudelleen eikä uusi versio tule perille.
 // Kotikone kertoo oman versionsa tilannekuvassa (tila.versio); jos se on uudempi kuin tämä sivu, sivu ladataan kerran.
-const SOVELLUSVERSIO = 33;
+const SOVELLUSVERSIO = 35;
 function tarkistaVersio(){
   if (!tila || !tila.versio || tila.versio <= SOVELLUSVERSIO || kirjoittaa()) return;
   let yritetty = null; try { yritetty = sessionStorage.getItem("ladattuVersio"); } catch(e){}
@@ -480,6 +480,7 @@ async function synkronoi(nayta){
     tarvitaanKirjautuminen = false;
     if (nayta) viesti = PAIKALLINEN ? null : "Synkronoitu kotikoneen kanssa.";   // taustasynkronointi ei pyyhi tallennusviestiä
     if (PAIKALLINEN && !luokittelu && tila && !tyhjentynyt) paivitaLuokittelu();
+    if (PAIKALLINEN && tila && !tyhjentynyt) kaynnistaKommentti();
   } catch(e){
     if (PAIKALLINEN){ if (nayta || !tila) viesti = virheTekstiPaikallinen(e); }
     else if (nayta) viesti = /palvelin/.test(e.message) ? `Kotikoneen sovellus vastasi virheellä (${e.message}). Katso loki: Nuuka-valikko → 3.`
@@ -817,7 +818,7 @@ function viikkokortti(tiivis){
     ${vertausRivi("Rahaa tililtä", l.ulos, k && k.ulos, false)}
     ${vertausRivi("Nollapäivät", l.nollapaivat, k && k.nollapaivat, true, "pv")}
     ${v.kategoriat.length ? `<p class="ali" style="margin:12px 0 0">Arjen menot kategorioittain:</p>${v.kategoriat.slice(0, 8).map(([n, x, kx]) => vertausRivi(esc(n), x, kx, false)).join("")}` : ""}
-    ${aiOsa || ((ai && !ai.paalla && !PAIKALLINEN) ? `<p class="ali" style="margin-top:12px">Clauden viikkokommentti on pois päältä. Sen voi kytkeä kotikoneella: Nuuka-valikko → 8.</p>` : "")}
+    ${aiOsa || (PAIKALLINEN ? tekoalySyy(ai, v) : (ai && !ai.paalla) ? `<p class="ali" style="margin-top:12px">Clauden viikkokommentti on pois päältä. Sen voi kytkeä kotikoneella: Nuuka-valikko → 8.</p>` : "")}
     <p class="ali">ka. = keskimääräinen viikko eli ${v.vertailuviikkoja} edellisen täyden viikon keskiarvo (enintään vuosi). ${PAIKALLINEN ? PT.laskettu : "Laskettu kotikoneella tiliotteista."}</p></div>`;
 }
 
@@ -1363,6 +1364,7 @@ function nakymaAsetukset(){
       <label class="ali" for="as_korko" style="display:block;margin-top:10px">Opintolainan korko %/v (tyhjä = ei näytetä)</label>
       <input id="as_korko" class="pieni" type="text" inputmode="decimal" value="${String(arvoNyt("opintolainan_korko") ?? "").replace(".", ",")}">
       <div style="height:12px"></div><button type="submit">Tallenna</button></form></div>
+  ${PAIKALLINEN ? tekoalyAsetukset() : ""}
   <p class="ali">${PAIKALLINEN ? PT.asetuksetAlaosa : `Asetukset tallentuvat kotikoneen tiedostoihin (asetukset.csv, rajat.csv, tavoitteet.csv, vuosimenot.csv, tilaukset.csv).
     Kategorioiden hakusanat ja kiinteät menot muutetaan kotikoneella.`}</p>
   ${versioRivi()}`;
@@ -1400,6 +1402,23 @@ const PT = {
   palautettu: v => `Palautettu: ${v.tiliotteita} tiliotetta, ${v.asetuksia} asetustiedostoa, ${v.kirjauksia} kirjausta.`,
   siirretty: v => `Siirretty: ${v.tiliotteita} tiliotetta, ${v.asetuksia} asetustiedostoa, ${v.kirjauksia} kirjausta.`,
   asetuksetAlaosa: "Asetukset tallentuvat tähän puhelimeen. Kategorioiden hakusanat opetetaan luokittelemalla tuntemattomat kaupat Kirjaa-näkymässä.",
+  // Clauden viikkokommentti
+  aiOtsikko: "Clauden viikkokommentti",
+  aiKytkin: "Kommentti viikoista",
+  aiAvainKentta: "Anthropicin API-avain",
+  aiAvainTallessa: "Avain on tallennettu.",
+  aiEiAvainta: "Avainta ei ole.",
+  aiPoistaAvain: "Poista avain",
+  aiSelitys: "Claudelle lähtevät vain viikon summat kategorioittain. Kauppojen nimiä tai yksittäisiä ostoksia ei lähetetä. Kommentti maksaa noin 1–2 senttiä viikossa.",
+  aiAvainEiKelpaa: "Kommenttia ei saatu: avain ei kelpaa. Tarkista avain asetuksista.",
+  aiMyohemmin: "Kommenttia ei saatu: yritetään myöhemmin.",
+  aiAvainPoistettu: "Avain poistettu.",
+  aiPaalla: "Viikkokommentti on päällä.",
+  aiPois: "Viikkokommentti on pois päältä.",
+  aiPoistoVahvistus: "Poistetaanko avain? Viikkokommentti kytkeytyy pois.",
+  aiTallenna: "Tallenna",
+  aiTallennetaan: "Tallennetaan…",
+  aiTallennusVirhe: "Tallennus epäonnistui.",
 };
 let pinTila = null;            // null = selvitetään, "valinta" = ensikäynnistys, "kirjaudu" = lukittu, "ok" = auki
 let pinKiire = false, nollausAuki = false;
@@ -1747,6 +1766,91 @@ window.luokittele = async function(e){
   finally { luokKiire = false; piirra(); }
   return false;
 };
+
+// ----- Clauden viikkokommentti: Python päättää ja rakentaa pyynnön, selain lähettää sen (vain päällä ja avaimella) -----
+// Claudelle lähtevät vain viikon koostetut luvut (tekoaly.lahetettavat). Avain on vain tämän pyynnön otsakkeessa:
+// sitä ei tallenneta selaimeen eikä näytetä.
+// aiKesken: pyyntö on matkalla (vain muistissa), joten toinen kutsu (esim. asetusten tallennus) ei lähetä toista
+// maksullista pyyntöä; aiUudelleen: tallennus pyysi uutta yritystä kesken pyynnön, tehdään kun edellinen on valmis.
+let kommenttiKaynnistetty = false, aiKiire = false, aiKesken = false, aiUudelleen = false;
+const AI_AIKARAJA_MS = 60000;   // vastaamaton pyyntö keskeytetään ja kirjataan verkkovirheeksi (uusi yritys 6 h päästä)
+// Palauttaa uuden tilannekuvan (vastaus käsiteltiin: kommentti tallessa, tai Claude kieltäytyi ja tila kertoo
+// virheen), false (yritys kirjattiin epäonnistuneeksi, syy tulee synkronoimalla) tai null (kommenttia ei tarvita tai
+// ei verkkoa).
+async function viikkokommentti(deps){
+  const k = (deps && deps.kutsu) || kutsu, f = (deps && deps.fetch) || ((u, i) => fetch(u, i));
+  const nav = (deps && deps.navigator) || navigator;
+  const aikaraja = (deps && deps.aikaraja) || AI_AIKARAJA_MS;
+  if (nav.onLine === false) return null;      // ilman verkkoa ei kysytä eikä kirjata yritystä: seuraava käynnistys yrittää
+  const p = await k("/api/tekoaly/pyynto");   // Python kirjaa yrityksen heti (keskeytynyt pyyntö ei toistu 6 h:iin)
+  if (!p.ok || !p.v.tarvitaan) return null;
+  const viikko = p.v.viikko;
+  const keskeytys = new AbortController();
+  const ajastin = setTimeout(() => keskeytys.abort(), aikaraja);
+  let r, vastaus;
+  try {
+    r = await f("https://api.anthropic.com/v1/messages", {method: "POST", signal: keskeytys.signal, headers: {
+      "x-api-key": p.v.avain,
+      "anthropic-version": "2026-10-21",
+      "anthropic-beta": "server-side-fallback-2026-07-01",
+      "anthropic-dangerous-direct-browser-access": "true",
+      "content-type": "application/json"}, body: JSON.stringify(p.v.runko)});
+    if (r.status === 200) vastaus = await r.json().catch(e => { if (keskeytys.signal.aborted) throw e; return undefined; });
+  } catch(e){ clearTimeout(ajastin); await k("/api/tekoaly/virhe", {viikko, virhe: "verkko"}); return false; }   // myös aikaraja
+  clearTimeout(ajastin);
+  if (r.status !== 200){ await k("/api/tekoaly/virhe", {viikko, virhe: "HTTP " + r.status}); return false; }
+  if (vastaus === undefined){ await k("/api/tekoaly/virhe", {viikko, virhe: "vastaus"}); return false; }
+  // Python tarkistaa kieltäytymisen ja tallentaa; kieltäytyessäkin (ok false) vastauksessa on uusi tila virheineen
+  const t = await k("/api/tekoaly/vastaus", {viikko, vastaus});
+  return t.v && t.v.tila && t.v.tila.ok ? t.v.tila : false;
+}
+// Kerran käynnistyksessä onnistuneen laskennan jälkeen (ei piirrettäessä); uudelleen = asetusten tallennus.
+function kaynnistaKommentti(uudelleen, deps){
+  if (aiKesken){ if (uudelleen) aiUudelleen = true; return; }
+  if ((kommenttiKaynnistetty && !uudelleen) || !(tila && tila.tekoaly && tila.tekoaly.paalla)) return;
+  kommenttiKaynnistetty = true; aiKesken = true;
+  viikkokommentti(deps).then(t => {
+    if (t){ tila = t; L.kirjoita("tila", tila); piirraTaustalla(); }
+    else if (t === false) synkronoi(false);   // syy viikkokorttiin
+  }).catch(() => {}).then(() => {
+    aiKesken = false;
+    if (aiUudelleen){ aiUudelleen = false; kaynnistaKommentti(true, deps); }
+  });
+}
+function tekoalySyy(ai, v){
+  if (!ai || !ai.paalla || !ai.virhe || ai.yritetty_viikko !== v.alku || ai.virhe === "verkko") return "";
+  return `<p class="ali" style="margin-top:12px">${/^HTTP 40[13]$/.test(ai.virhe) ? PT.aiAvainEiKelpaa : PT.aiMyohemmin}</p>`;
+}
+function tekoalyAsetukset(){
+  const ai = (tila && tila.tekoaly) || {};
+  return `<div class="kortti" id="tekoaly"><h2>${PT.aiOtsikko}</h2>
+    <form onsubmit="return tallennaTekoaly(event)" autocomplete="off">
+      <label class="ali" style="display:flex;gap:8px;align-items:center"><input id="ai_paalla" type="checkbox" style="width:auto"${ai.kytketty ? " checked" : ""}> ${PT.aiKytkin}</label>
+      <label class="ali" for="ai_avain" style="display:block;margin-top:10px">${PT.aiAvainKentta}</label>
+      <input id="ai_avain" class="pieni" type="password" autocomplete="off" placeholder="sk-ant-…">
+      <p class="ali" style="margin:4px 0 0">${ai.avain_annettu ? PT.aiAvainTallessa : PT.aiEiAvainta}</p>
+      <div class="paiva" style="margin-top:12px"><button type="submit"${aiKiire ? " disabled" : ""}>${aiKiire ? PT.aiTallennetaan : PT.aiTallenna}</button>
+        ${ai.avain_annettu ? `<button type="button" onclick="poistaAvain()"${aiKiire ? " disabled" : ""}>${PT.aiPoistaAvain}</button>` : ""}</div></form>
+    <p class="ali">${PT.aiSelitys}</p></div>`;
+}
+async function tallennaAi(runko){
+  if (aiKiire) return; aiKiire = true; piirra();
+  try {
+    const {v} = await kutsu("/api/tekoaly/asetus", runko);
+    if (v.ok){
+      if (v.tila && v.tila.ok){ tila = v.tila; L.kirjoita("tila", tila); }
+      viesti = runko.avain === "poista" ? PT.aiAvainPoistettu : runko.paalla ? PT.aiPaalla : PT.aiPois;
+      kaynnistaKommentti(true);
+    } else viesti = v.virhe || PT.aiTallennusVirhe;
+  } catch(e){ viesti = virheTekstiPaikallinen(e); }
+  finally { aiKiire = false; piirra(); }
+}
+window.tallennaTekoaly = function(e){
+  e.preventDefault();
+  tallennaAi({paalla: document.getElementById("ai_paalla").checked, avain: document.getElementById("ai_avain").value.trim()});
+  return false;
+};
+window.poistaAvain = function(){ if (confirm(PT.aiPoistoVahvistus)) tallennaAi({paalla: false, avain: "poista"}); };
 // ---------- paikallinen tila: loppu ----------
 
 // ---------- ohjaus ----------
