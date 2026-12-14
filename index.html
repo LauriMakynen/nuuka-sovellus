@@ -261,6 +261,12 @@ label.nappi.toissijainen{margin-top:12px;color:var(--aksentti);background:linear
 box-shadow:inset 0 1px 0 var(--kiilto),0 3px 0 var(--toissija-ala),0 7px 10px -6px rgba(var(--sv),.35)}
 label.nappi.toissijainen:active{transform:translateY(2px);box-shadow:inset 0 1px 0 var(--kiilto),0 1px 0 var(--toissija-ala)}
 label.linkkinappi{display:inline-block;color:var(--aksentti);font-weight:700;font-size:15px;padding:12px 0 0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.liita{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:10px}
+.liita button.linkkinappi{padding:4px 0}
+.liita details{text-align:right}
+.liita details[open]{flex-basis:100%;text-align:left}
+.liita summary{list-style:none;cursor:pointer;font-weight:700;padding:4px 8px}
+.liita summary::-webkit-details-marker{display:none}
 label.linkkinappi.kiire{opacity:.6;pointer-events:none}
 /* kirjauksen palaute: ilmoitus + Kumoa, luvun erotus ja tämän päivän silmukan pomppu (vain transform/opacity, kerran) */
 :root{--palaute-bg:var(--teksti);--palaute-teksti:var(--bg);--palaute-reuna:transparent;--palaute-nappi:var(--ok-bg)}
@@ -568,7 +574,7 @@ function varmuuskopioMuistutus(t, tanaan){
 // ---------- synkronointi kotikoneen kanssa ----------
 // Kotinäytön sovellus pysyy iPhonen muistissa päiviä, jolloin sivua ei ladata uudelleen eikä uusi versio tule perille.
 // Kotikone kertoo oman versionsa tilannekuvassa (tila.versio); jos se on uudempi kuin tämä sivu, sivu ladataan kerran.
-const SOVELLUSVERSIO = 36;
+const SOVELLUSVERSIO = 37;
 function tarkistaVersio(){
   if (!tila || !tila.versio || tila.versio <= SOVELLUSVERSIO || kirjoittaa()) return;
   let yritetty = null; try { yritetty = sessionStorage.getItem("ladattuVersio"); } catch(e){}
@@ -644,12 +650,90 @@ function lisaaKirjaus(summa, kat, selite, paivaSiirto, kateinen){
   return jono[jono.length - 1].id;
 }
 function poistaKirjaus(id, teksti){
+  try { unohdaLiitetty(id); } catch(e){ console.error(e); }
   const jonossa = jono.some(k => k.id === id);
   if (jonossa){ jono = jono.filter(k => k.id !== id); L.kirjoita("jono", jono); }
   // jo kotikoneella, tai juuri lähdössä sinne (synkronointi kesken): poisto lähetetään perään
   if ((!jonossa || synkKaynnissa) && !poistot.includes(id)){ poistot.push(id); L.kirjoita("poistot", poistot); }
   if (synkKaynnissa) synkUudelleen = true;
   viesti = teksti || "Kirjaus poistettu."; piirra(); synkronoi(false);
+}
+
+// ---------- maksun liittäminen: Apple Pay -pikakomento kopioi maksun leikepöydälle ----------
+// Muoto: "Nuuka-maksu · 12,50 € · Kauppa · 14.12.2026 klo 12.40" (erotin ·, | tai rivinvaihto; päivä vapaaehtoinen).
+// Leikepöydän tekstiä ei tallenneta; kirjatun maksun avain ja kirjauksen id menevät localStorageen "liitetyt"
+// ({a, id}, 50 uusinta), jotta samaa maksua ei kirjata kahdesti. Kumottu tai poistettu kirjaus vapauttaa avaimen.
+const MAKSU_TUNNISTE = "nuuka-maksu";
+const MAKSU_TEKSTIT = {ei: "Leikepöydällä ei ole Nuuka-maksua.", vanha: "Maksu on yli kaksi päivää vanha – se tulee tiliotteelta.",
+  estetty: "Liittäminen estettiin. Pidä summakenttää pohjassa ja valitse Liitä.", jo: "Tämä maksu on jo kirjattu."};
+const MAKSU_PVM = /(\d{1,2})\.(\d{1,2})\.(\d{4})/;
+function maksuAvain(t){ return String(t).replace(/[\s ]+/g, " ").trim().toLowerCase(); }
+// "1 234,50 €", "€12.50", "12.50 EUR", "−7,90" → luku; viimeinen erotin on desimaalierotin, jos sen jälkeen on 1–2 numeroa
+function maksuSumma(s){
+  const p = String(s).replace(/[^\d,.]/g, ""), i = Math.max(p.lastIndexOf(","), p.lastIndexOf("."));
+  const desim = i >= 0 && p.length - i - 1 <= 2;
+  return parseFloat(desim ? p.slice(0, i).replace(/[,.]/g, "") + "." + p.slice(i + 1) : p.replace(/[,.]/g, ""));
+}
+function tulkitseMaksu(teksti, tanaan){
+  const raaka = String(teksti || "").replace(/ /g, " "), i = raaka.toLowerCase().indexOf(MAKSU_TUNNISTE);
+  if (i < 0) return {virhe: "ei"};
+  const osat = raaka.slice(i + MAKSU_TUNNISTE.length).split(/[·|\r\n]/).map(s => s.trim()).filter(Boolean);
+  const si = osat.findIndex(o => /\d/.test(o) && !MAKSU_PVM.test(o));
+  const summa = si < 0 ? NaN : Math.round(maksuSumma(osat[si]) * 100) / 100;
+  if (!(summa > 0 && summa < 10000)) return {virhe: "ei"};
+  const kauppias = osat.slice(si + 1).filter(o => !MAKSU_PVM.test(o)).join(" · ");
+  let siirto = 0;
+  const m = osat.map(o => o.match(MAKSU_PVM)).find(Boolean);
+  if (m){
+    const paiva = new Date(+m[3], +m[2] - 1, +m[1], 12), nyt = new Date(tanaan.getFullYear(), tanaan.getMonth(), tanaan.getDate(), 12);
+    siirto = Math.max(0, Math.round((nyt - paiva) / 864e5));
+    if (siirto > 2) return {virhe: "vanha"};
+  }
+  return {summa, kauppias, siirto, avain: maksuAvain(raaka.slice(i))};
+}
+function nimiAvain(s){ return String(s || "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, ""); }
+// pika: vanhimmasta uusimpaan [{selite, kat}] (uusin osuma voittaa); pankki: [{nimi, kat}] (sama nimi tai toinen sisältää toisen)
+function arvaaKategoria(kauppias, pika, pankki){
+  const n = nimiAvain(kauppias);
+  if (!n) return null;
+  let tulos = null;
+  (pika || []).forEach(k => { if (nimiAvain(k.selite) === n) tulos = k.kat; });
+  if (tulos) return tulos;
+  const p = (pankki || []).find(r => { const b = nimiAvain(r.nimi); if (!b) return false;
+    const [ly, pi] = b.length <= n.length ? [b, n] : [n, b]; return ly === pi || (ly.length >= 4 && pi.includes(ly)); });
+  return p ? p.kat : null;
+}
+let liitettyAvain = null;
+// Täyttää Kirjaa-lomakkeen; ei piirrä onnistuessa (piirto tyhjentäisi kentät). Palauttaa true, jos täytettiin.
+function taytaMaksu(teksti){
+  const m = tulkitseMaksu(teksti, new Date());
+  const virhe = m.virhe ? MAKSU_TEKSTIT[m.virhe] : L.lue("liitetyt", []).some(x => x.a === m.avain) ? MAKSU_TEKSTIT.jo : null;
+  if (virhe){ viesti = virhe; piirra(); return false; }
+  const s = document.getElementById("summa"), sel = document.getElementById("selite");
+  if (!s) return false;
+  s.value = m.summa.toFixed(2).replace(".", ",");
+  if (sel) sel.value = m.kauppias.slice(0, 60);
+  const pika = (tila.viimeiset || []).slice().reverse().map(k => ({selite: k.selite, kat: k.kat}))
+    .concat(jono.map(k => ({selite: k.selite, kat: k.kategoria})));
+  const arvaus = arvaaKategoria(m.kauppias, pika, tila.pankki);
+  if (arvaus && tila.kategoriat.some(x => x[0] === arvaus)) valittuKat = arvaus;
+  valittuPaiva = m.siirto; valittuKateinen = false;
+  document.querySelectorAll(".chipit button").forEach(b => b.classList.toggle("valittu", b.dataset.k === valittuKat));
+  document.querySelectorAll(".paiva.pv button").forEach((b, j) => b.classList.toggle("valittu", j === valittuPaiva));
+  document.querySelectorAll(".paiva.maksu button").forEach((b, j) => b.classList.toggle("valittu", j === 0));
+  const v = document.getElementById("rajavihje"); if (v) v.innerHTML = rajavihje(valittuKat);
+  liitettyAvain = m.avain; viesti = null;
+  if (s.focus) s.focus();             // taustapiirto odottaa, kun kenttä on aktiivinen
+  return true;
+}
+function muistaLiitetty(id){
+  if (!liitettyAvain) return;
+  const l = L.lue("liitetyt", []).filter(x => x.a !== liitettyAvain); l.push({a: liitettyAvain, id});
+  L.kirjoita("liitetyt", l.slice(-50)); liitettyAvain = null;
+}
+function unohdaLiitetty(id){
+  const l = L.lue("liitetyt", []);
+  if (l.some(x => x.id === id)) L.kirjoita("liitetyt", l.filter(x => x.id !== id));
 }
 
 // ---------- kirjauksen palaute: ilmoitus ja Kumoa Tänään-näkymässä, iso luku laskee uuteen arvoon ----------
@@ -729,8 +813,14 @@ function tilaRivi(){
 }
 function kirjauslomake(){
   if (!valittuKat) valittuKat = tila.kategoriat[0][0];
+  liitettyAvain = null;               // uusi lomake on tyhjä: aiempi liitetty maksu ei kuulu siihen
   return `<form onsubmit="return tallenna(event)" autocomplete="off">
-    <input id="summa" type="text" inputmode="decimal" placeholder="0,00 €" aria-label="Summa euroina">
+    <div class="liita"><button type="button" class="linkkinappi" onclick="liitaMaksu()">Liitä maksu</button>
+      <details><summary class="ali" aria-label="Ohje: maksun liittäminen">?</summary><p class="ali">Apple Pay -maksun voi kirjata
+      ilman näppäilyä. Tee kerran Pikakomennot-sovelluksessa automaatio: Automaatio → + → Lompakko → kortti ja Suorita heti.
+      Lisää toiminnot Kopioi leikepöydälle (teksti <b>Nuuka-maksu · Summa · Kauppias · Nykyinen päivämäärä</b>, muuttujat
+      Pikakomennon syötteestä) ja Näytä ilmoitus. Maksun jälkeen avaa Nuuka, napauta Liitä maksu, tarkista ja kirjaa.</p></details></div>
+    <input id="summa" type="text" inputmode="decimal" placeholder="0,00 €" aria-label="Summa euroina" onpaste="liitaSummaan(event)">
     <div class="chipit">${tila.kategoriat.map(([k,l]) => `<button type="button" class="${k===valittuKat?"valittu":""}" onclick="valitseKat(this.dataset.k)" data-k="${esc(k)}">${esc(l)}</button>`).join("")}</div>
     <div id="rajavihje" class="ali" aria-live="polite">${rajavihje(valittuKat)}</div>
     <input id="selite" class="pieni" type="text" placeholder="Selite (vapaaehtoinen)" maxlength="60">
@@ -2068,6 +2158,7 @@ window.tallenna = function(ev){
   let alku = null, loppu = null, rx = null;
   try { alku = tanaanTarina(laske()); } catch(e){ console.error(e); }
   const id = lisaaKirjaus(summa, valittuKat, document.getElementById("selite").value.trim(), valittuPaiva, valittuKateinen);
+  try { muistaLiitetty(id); } catch(e){ console.error(e); }
   const kateisella = valittuKateinen; valittuPaiva = 0; valittuKateinen = false;
   try { const t = laske(); loppu = tanaanTarina(t); rx = rajat(t).find(y => y.kategoria === valittuKat); } catch(e){ console.error(e); }
   const {rivi1, rivi2} = palauteTeksti(summa, lyhyt(valittuKat), kateisella, [
@@ -2079,6 +2170,16 @@ window.tallenna = function(ev){
   naytaPalaute({id, summa, rivi1, rivi2, alku, loppu, animoi: true});
   if ((location.hash || "#tanaan") !== "#tanaan") location.hash = "#tanaan"; else piirra();
   window.scrollTo(0, 0); synkronoi(false); return false;
+};
+// Liitä maksu: luku vaatii napautuksen (iPhone näyttää Liitä-kuplan); estetty → ohje liittää summakenttään
+window.liitaMaksu = async function(){
+  let t;
+  try { t = await navigator.clipboard.readText(); } catch(e){ viesti = MAKSU_TEKSTIT.estetty; piirra(); return; }
+  taytaMaksu(t);
+};
+window.liitaSummaan = function(ev){
+  const t = ev.clipboardData ? ev.clipboardData.getData("text") : "";
+  if (t && t.toLowerCase().includes(MAKSU_TUNNISTE)){ ev.preventDefault(); taytaMaksu(t); }
 };
 window.arvioOhjeVaihda = arvioOhjeVaihda; window.synkronoi = synkronoi; window.kirjaudu = kirjaudu; window.poistaKirjaus = poistaKirjaus; window.kumoaKirjaus = kumoaKirjaus;
 
