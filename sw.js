@@ -1,6 +1,6 @@
 // Säästösovelluksen service worker: tallentaa sovelluksen puhelimeen, jotta se aukeaa myös ilman yhteyttä Maciin.
 // Polut ovat suhteellisia tämän tiedoston sijaintiin, joten sovellus toimii myös alikansiossa (puhelimen oma tila).
-const VERSIO = "saasto-v37";
+const VERSIO = "saasto-v38";
 // Pyodide (~13 Mt) omassa välimuistissaan: sovelluspäivitys ei lataa sitä uudelleen, vain Pyodiden version vaihto.
 // Koonti (tyokalut/kokoa_puhelin.py) asettaa version ja täyttää listan; kotikonetilassa lista on tyhjä.
 const PYODIDE_VERSIO = "pyodide-314.0.8";

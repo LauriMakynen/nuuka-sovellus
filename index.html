@@ -574,7 +574,7 @@ function varmuuskopioMuistutus(t, tanaan){
 // ---------- synkronointi kotikoneen kanssa ----------
 // Kotinäytön sovellus pysyy iPhonen muistissa päiviä, jolloin sivua ei ladata uudelleen eikä uusi versio tule perille.
 // Kotikone kertoo oman versionsa tilannekuvassa (tila.versio); jos se on uudempi kuin tämä sivu, sivu ladataan kerran.
-const SOVELLUSVERSIO = 37;
+const SOVELLUSVERSIO = 38;
 function tarkistaVersio(){
   if (!tila || !tila.versio || tila.versio <= SOVELLUSVERSIO || kirjoittaa()) return;
   let yritetty = null; try { yritetty = sessionStorage.getItem("ladattuVersio"); } catch(e){}
@@ -660,7 +660,7 @@ function poistaKirjaus(id, teksti){
 }
 
 // ---------- maksun liittäminen: Apple Pay -pikakomento kopioi maksun leikepöydälle ----------
-// Muoto: "Nuuka-maksu · 12,50 € · Kauppa · 14.12.2026 klo 12.40" (erotin ·, | tai rivinvaihto; päivä vapaaehtoinen).
+// Muoto: "Nuuka-maksu · 12,50 € · Kauppa · 14.12.2026 klo 12.40" (erotin ·, •, | tai rivinvaihto; päivä vapaaehtoinen).
 // Leikepöydän tekstiä ei tallenneta; kirjatun maksun avain ja kirjauksen id menevät localStorageen "liitetyt"
 // ({a, id}, 50 uusinta), jotta samaa maksua ei kirjata kahdesti. Kumottu tai poistettu kirjaus vapauttaa avaimen.
 const MAKSU_TUNNISTE = "nuuka-maksu";
@@ -677,7 +677,7 @@ function maksuSumma(s){
 function tulkitseMaksu(teksti, tanaan){
   const raaka = String(teksti || "").replace(/ /g, " "), i = raaka.toLowerCase().indexOf(MAKSU_TUNNISTE);
   if (i < 0) return {virhe: "ei"};
-  const osat = raaka.slice(i + MAKSU_TUNNISTE.length).split(/[·|\r\n]/).map(s => s.trim()).filter(Boolean);
+  const osat = raaka.slice(i + MAKSU_TUNNISTE.length).split(/[·•|\r\n]/).map(s => s.trim()).filter(Boolean);
   const si = osat.findIndex(o => /\d/.test(o) && !MAKSU_PVM.test(o));
   const summa = si < 0 ? NaN : Math.round(maksuSumma(osat[si]) * 100) / 100;
   if (!(summa > 0 && summa < 10000)) return {virhe: "ei"};
