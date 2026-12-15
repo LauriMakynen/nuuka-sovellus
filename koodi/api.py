@@ -48,6 +48,14 @@ def tila(tanaan=None):
     return bu.tilannekuva(tanaan)
 
 
+def analyysi(tanaan=None):
+    """Analyysi-välilehden tiedot tiliotteesta (bu.analyysi); ei tiliotteita -> ok False."""
+    a = bu.analyysi(tanaan)
+    if a is None:
+        return {"ok": False, "virhe": "Tiliotteita ei ole vielä tuotu."}
+    return dict(a, ok=True)
+
+
 # ---------------------------------------------------------------- tiliotteen tuonti ja luokittelu
 
 def tuo_tiliote(nimi, sisalto, tanaan=None):

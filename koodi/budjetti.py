@@ -118,6 +118,37 @@ def lataa():
     return data
 
 
+_analyysi_muisti = {"avain": None, "tulos": None}
+
+
+def lue_ennustehistoria():
+    """ennustehistoria.csv:n rivit sanakirjoina (kuten paivita_historia lukee); puuttuva tai rikkinäinen -> []."""
+    if not os.path.exists(ka.HISTORIA):
+        return []
+    try:
+        with open(ka.HISTORIA, encoding="utf-8") as f:
+            return list(csv.DictReader(f, delimiter=";"))
+    except (OSError, csv.Error, UnicodeDecodeError):
+        return []
+
+
+def analyysi(tanaan=None):
+    """Analyysi-välilehden tiedot (ka.analyysi) tiliotteesta. Lasketaan vain pyydettäessä, ja tulos pidetään muistissa,
+    kunnes jokin tiedosto (myös ennustehistoria) muuttuu tai päivä vaihtuu. Ei tiliotteita -> None."""
+    tanaan = tanaan or datetime.date.today()
+    hist_aika = os.path.getmtime(ka.HISTORIA) if os.path.exists(ka.HISTORIA) else None
+    avain = (_tiedostoavain(), ka.HISTORIA, hist_aika, tanaan)
+    if _analyysi_muisti["avain"] == avain:
+        return _analyysi_muisti["tulos"]
+    data = lataa()
+    tulos = None
+    if data["rivit"]:
+        tulos = ka.analyysi(data["rivit"], data["meta"], data["aset"], data["tilconf"], tanaan, enn=data["enn"],
+                            hist=lue_ennustehistoria(), vuosimenot=ka.lue_vuosimenot())
+    _analyysi_muisti.update(avain=avain, tulos=tulos)
+    return tulos
+
+
 def ryhma(kat, meta, aset):
     if meta.get(kat, {}).get("ryhma") == "Kertaluonteinen":
         return "Kertaluonteinen"

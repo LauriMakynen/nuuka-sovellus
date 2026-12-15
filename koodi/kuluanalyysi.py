@@ -744,6 +744,202 @@ def tulosta_katsaus(k):
         print(f"    − {x[0][:30].ljust(30)} {eur(x[1]).rjust(8)}  ({eur(x[3])} vs. keskiarvo)")
 
 
+# ---------------------------------------------------------------- analyysi (puhelimen Analyysi-välilehti)
+
+OSUVUUS_PAIVAT = (7, 14, 21, 28)   # ennustehistoriasta poimittavat kuukauden päivät (kuten jälkitesti)
+OSUVUUS_ETAISYYS = 3               # rivi kelpaa päivän edustajaksi enintään näin monen päivän päästä
+
+
+def _snt(x):
+    """Pyöristys senttiin; -0.0 -> 0.0, jotta JSON pysyy siistinä."""
+    return round(x, 2) + 0.0
+
+
+def _hajonta(x):
+    """Otoksen keskihajonta fsumilla (statistics-moduulin tulos voi poiketa Python-versioittain viimeisessä bitissä)."""
+    n = len(x)
+    if n < 2:
+        return 0.0
+    ka_ = math.fsum(x) / n
+    return math.sqrt(math.fsum((v - ka_) ** 2 for v in x) / (n - 1))
+
+
+def _kuun_loppu(kk):
+    y, m = map(int, kk.split("-"))
+    return datetime.date(y, m, calendar.monthrange(y, m)[1])
+
+
+def _kk_luvut(rr, meta, kiinteat):
+    """Yhden kuukauden luvut tiliotteen riveistä (sama määritelmä kuin Yleiskatsaus ja vuosikatsaus)."""
+    tyypit, kat = defaultdict(list), defaultdict(list)
+    for r in rr:
+        tyypit[r["type"]].append(r["amt"])
+        if r["type"] == "Meno":
+            kat[r["cat"]].append(-r["amt"])
+    tulot, menot = math.fsum(tyypit["Tulo"]), -math.fsum(tyypit["Meno"])
+    palautukset = math.fsum(tyypit["Palautus"])
+    tulos = math.fsum(tyypit["Tulo"] + tyypit["Meno"] + tyypit["Palautus"])
+
+    def ryhma(k):
+        if meta.get(k, {}).get("ryhma") == "Kertaluonteinen":
+            return "Kertaluonteinen"
+        return "Kiinteä" if k in kiinteat else "Muuttuva"
+
+    kategoriat = sorted(([k, _snt(math.fsum(v)), ryhma(k)] for k, v in kat.items() if abs(math.fsum(v)) >= 0.005),
+                        key=lambda x: (-x[1], x[0]))
+    return dict(tulot=_snt(tulot), menot=_snt(menot), palautukset=_snt(palautukset), tulos=_snt(tulos),
+                sijoitettu=_snt(-math.fsum(tyypit["Sijoitus"])), laina=_snt(math.fsum(tyypit["Luotto"])),
+                saastoaste=round(tulos / tulot, 4) if tulot > 0 else None, kategoriat=kategoriat)
+
+
+def _kuukausi_tiedot(rr, aiemmat):
+    """15 suurinta ostoa, 15 kauppaa ja kategorioiden keskiarvo aiemmista (enintään 3) kuukaudesta."""
+    menot = [r for r in rr if r["type"] == "Meno"]
+    suurimmat = sorted((r for r in menot if r["amt"] < 0), key=lambda r: (r["amt"], r["date"], r["merch"]))[:15]
+    kaupat = defaultdict(list)
+    for r in menot:
+        kaupat[r["merch"]].append(-r["amt"])
+    kaupat = sorted(([n, _snt(math.fsum(v)), len(v)] for n, v in kaupat.items() if math.fsum(v) >= 0.005),
+                    key=lambda x: (-x[1], x[0]))[:15]
+    ka_kat = defaultdict(list)
+    for luvut in aiemmat:
+        for k, s, _ in luvut["kategoriat"]:
+            ka_kat[k].append(s)
+    return dict(suurimmat=[[r["date"].isoformat(), r["merch"], _snt(-r["amt"]), r["cat"]] for r in suurimmat],
+                kaupat=kaupat,
+                keskiarvo_kategoriat={k: _snt(math.fsum(v) / len(aiemmat)) for k, v in sorted(ka_kat.items())})
+
+
+def _vuosi_ennuste(kuukaudet, aset, vuosi, enn, vuosimenot):
+    """Kuluvan vuoden arvio: valmiit kuukaudet + tiliotteen keskeneräisen kuukauden ennuste + tulevat kuukaudet
+    tavallisena kuukautena (enintään 6 viimeisimmän valmiin kuukauden mediaani) vuosimenoilla korjattuna."""
+    valmiit = [x for x in kuukaudet if x["valmis"]]
+    toteutunut = math.fsum(x["tulos"] for x in valmiit if int(x["kk"][:4]) == vuosi)
+    kuluva = None
+    if enn and not enn["valmis"] and int(enn["kk"][:4]) == vuosi:
+        kuluva = dict(kk=enn["kk"], arvio=_snt(enn["tulos_enn"]), ala=_snt(enn["tulos_ala"]), yla=_snt(enn["tulos_yla"]))
+    # tulevat alkavat keskeneräisen (tai viimeisen valmiin) kuukauden jälkeen, aikaisintaan tammikuusta
+    viimeisin = max([x["kk"] for x in valmiit] + ([enn["kk"]] if enn and not enn["valmis"] else []), default=None)
+    alku = _kk_lisaa(viimeisin, 1) if viimeisin else f"{vuosi}-01"
+    alku = max(alku, f"{vuosi}-01")
+    vertailu = [x["tulos"] for x in valmiit[-6:]]
+    if vertailu:
+        tavallinen = _mediaani(vertailu)
+        peruste = f"Tavallinen kuukausi {_eur_teksti(tavallinen)} (mediaani {len(vertailu)} kk:sta)"
+    elif kuluva:
+        tavallinen = kuluva["arvio"]
+        peruste = f"Tavallinen kuukausi {_eur_teksti(tavallinen)} (kuluvan kuukauden ennuste)"
+    else:
+        tavallinen, peruste = 0.0, "Ei vielä valmiita kuukausia"
+    budjetissa = aset.get("vuosimenot_budjettiin", True)
+    tulevat, korjaukset = [], []
+    k = alku
+    while k <= f"{vuosi}-12":
+        kk_nro = int(k[5:])
+        korjaus = math.fsum((v["summa"] - v["summa"] / 12) if budjetissa else v["summa"]
+                            for v in (vuosimenot or ()) if v.get("kk") == kk_nro)
+        for v in (vuosimenot or ()):
+            if v.get("kk") == kk_nro:
+                korjaukset.append(f"{v['nimi']} ({KUUKAUDET[kk_nro - 1].lower()})")
+        tulevat.append(dict(kk=k, arvio=_snt(tavallinen - korjaus)))
+        k = _kk_lisaa(k, 1)
+    if not tulevat:
+        peruste = "Vuoden kaikki kuukaudet ovat tiliotteella"
+    elif korjaukset:
+        peruste += "; vuosimenot: " + ", ".join(korjaukset)
+    arvio = math.fsum([toteutunut, kuluva["arvio"] if kuluva else 0.0] + [x["arvio"] for x in tulevat])
+    ala = yla = None
+    if len(valmiit) >= 3:
+        vali = 1.28 * _hajonta(vertailu) * math.sqrt(len(tulevat))
+        perus = math.fsum([toteutunut] + [x["arvio"] for x in tulevat])
+        ala = _snt(perus + (kuluva["ala"] if kuluva else 0.0) - vali)
+        yla = _snt(perus + (kuluva["yla"] if kuluva else 0.0) + vali)
+    kuut = [x["kk"] for x in kuukaudet]
+    eka = max(min(kuut), f"{vuosi}-01") if kuut else f"{vuosi}-01"
+    kuukausia = _kk_vali(eka, f"{vuosi}-12") + 1 if eka <= f"{vuosi}-12" else 0
+    return dict(vuosi=vuosi, toteutunut=_snt(toteutunut), kuluva=kuluva, tulevat=tulevat, arvio=_snt(arvio),
+                ala=ala, yla=yla, tavoite=_snt(aset["saastotavoite"] * kuukausia), tavoite_kuukausia=kuukausia,
+                peruste=peruste)
+
+
+def _osuvuus(hist, kuukaudet):
+    """Ennustehistoriasta valmiiden kuukausien 7./14./21./28. päivää lähimmät rivit (±3 pv) ja toteutunut tulos."""
+    tulokset = {x["kk"]: x["tulos"] for x in kuukaudet if x["valmis"]}
+    kk_rivit = defaultdict(list)
+    for h in hist or ():
+        kk = (h.get("kuukausi") or "").strip()
+        ennuste, paiva = _luku(h.get("tulos_ennuste") or ""), _luku(h.get("paiva") or "")
+        if kk in tulokset and ennuste is not None and paiva is not None:
+            kk_rivit[kk].append(dict(kk=kk, paiva=int(paiva), tulos_ennuste=_snt(ennuste),
+                                     tulos_ala=_luku(h.get("tulos_ala") or ""), tulos_yla=_luku(h.get("tulos_yla") or "")))
+    historia, toteutuneet = [], {}
+    for kk in sorted(kk_rivit):
+        valitut = []
+        for kohde in OSUVUUS_PAIVAT:
+            ehdokkaat = [x for x in kk_rivit[kk] if abs(x["paiva"] - kohde) <= OSUVUUS_ETAISYYS]
+            if ehdokkaat:
+                x = min(ehdokkaat, key=lambda x: (abs(x["paiva"] - kohde), x["paiva"]))
+                if all(v["paiva"] != x["paiva"] for v in valitut):
+                    valitut.append(dict(x, kohde=kohde))
+        for x in valitut:
+            for a in ("tulos_ala", "tulos_yla"):
+                x[a] = _snt(x[a]) if x[a] is not None else None
+        if valitut:
+            historia += valitut
+            toteutuneet[kk] = tulokset[kk]
+    return dict(historia=historia, toteutuneet=toteutuneet)
+
+
+def analyysi(rivit, meta, aset, tilconf, nyt, enn=None, hist=None, vuosimenot=None):
+    """Koko analyysi puhelimen Analyysi-välilehdelle tiliotteen riveistä (kuten Excel; ei pikakirjauksia).
+    nyt = tämä päivä (date), enn = laske_ennuste (tiliotteen viimeisen kuukauden ennuste), hist = ennustehistoria.csv:n
+    rivit, vuosimenot = lue_vuosimenot(). Puhdas funktio: ei lue eikä kirjoita tiedostoja. Ei rivejä -> None.
+
+    Kuukausi on valmis, kun tiliotteen viimeisin kirjauspäivä on kuun viimeinen päivä tai myöhemmin (myöhemmän kuun
+    rivit tarkoittavat samaa) tai kun ennuste pitää kuukautta päättyneenä (laske_ennuste: päivää ennen loppua), jotta
+    vuoden arviosta ei putoa kuukautta."""
+    if not rivit:
+        return None
+    kiinteat = set(aset["kiinteat"])
+    viimeisin = max(r["kirj"] for r in rivit)
+    kkt = sorted({r["kk"] for r in rivit})
+    kk_rivit = defaultdict(list)
+    for r in rivit:
+        kk_rivit[r["kk"]].append(r)
+    kuukaudet, tiedot = [], {}
+    for i, k in enumerate(kkt):
+        luvut = _kk_luvut(kk_rivit[k], meta, kiinteat)
+        valmis = viimeisin >= _kuun_loppu(k) or bool(enn and enn["kk"] == k and enn["valmis"])
+        kuukaudet.append(dict(kk=k, nimi=kk_nimi(k), valmis=valmis, **luvut))
+        tiedot[k] = _kuukausi_tiedot(kk_rivit[k], kuukaudet[max(0, i - 3):i])
+    # sijoitukset palveluittain
+    sij, sij_kk = defaultdict(list), defaultdict(lambda: defaultdict(list))
+    for r in rivit:
+        if r["type"] == "Sijoitus":
+            sij[r["merch"]].append(-r["amt"])
+            sij_kk[r["kk"]][r["merch"]].append(-r["amt"])
+    palvelut = sorted(sij, key=lambda n: (-math.fsum(sij[n]), n))
+    yhteensa = math.fsum(math.fsum(v) for v in sij.values())
+    laina = math.fsum(r["amt"] for r in rivit if r["type"] == "Luotto")
+    sijoitukset = dict(palvelut=palvelut,
+                       kuukaudet=[dict(kk=x["kk"], palvelut={n: _snt(math.fsum(v)) for n, v in sij_kk[x["kk"]].items()},
+                                       laina=x["laina"]) for x in kuukaudet],
+                       yhteensa=_snt(yhteensa), laina=_snt(laina), omista=_snt(yhteensa - laina))
+    # tilaukset (sama päättely kuin Excelin Tilaukset-välilehdellä)
+    tilrivit = [dict(r, mon=kk_nimi(r["kk"])) for r in rivit if r["type"] == "Meno" and r["cat"] == TILAUSKATEGORIA]
+    tilaukset = [dict(nimi=t["nimi"], tila=t["tila"], taso=t["taso"], kk_kulu=_snt(t["kk_kulu"]),
+                      viimeisin=t["vika_pvm"].isoformat() if t["vika_pvm"] else None, huomio=t["huomio"],
+                      yhteensa=_snt(math.fsum(t["kk"].values())))
+                 for t in tilausdata(tilrivit, [kk_nimi(k) for k in kkt], tilconf or {}, enn)]
+    jarj = sorted(range(len(rivit)), key=lambda i: (rivit[i]["date"], rivit[i]["kirj"], i), reverse=True)
+    tapahtumat = [[r["date"].isoformat(), _snt(r["amt"]), r["merch"], r["cat"], r["type"], 1 if r["cat"] in TUNTEMATTOMAT else 0]
+                  for r in (rivit[i] for i in jarj)]
+    return dict(vuodet=sorted({int(k[:4]) for k in kkt}), kuukaudet=kuukaudet,
+                vuosi_ennuste=_vuosi_ennuste(kuukaudet, aset, nyt.year, enn, vuosimenot),
+                kuukausi_tiedot=tiedot, sijoitukset=sijoitukset, tilaukset=tilaukset, tapahtumat=tapahtumat,
+                osuvuus=_osuvuus(hist, kuukaudet), tiliote_pvm=viimeisin.isoformat())
+
+
 # ---------------------------------------------------------------- kategoriarajat
 
 def lue_rajat():

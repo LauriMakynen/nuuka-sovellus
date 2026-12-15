@@ -67,6 +67,9 @@ def _nuuka_kasittele(polku, metodi, runko_json):
     def tila():
         return 200, api.tila()
 
+    def analyysi():
+        return tulos(api.analyysi())
+
     def synkronoi():
         return 200, api.synkronoi(runko)
 
@@ -128,6 +131,7 @@ def _nuuka_kasittele(polku, metodi, runko_json):
 
     reitit = {
         "/api/tila": {"GET": tila},
+        "/api/analyysi": {"GET": analyysi},
         "/api/synkronoi": {"POST": synkronoi},
         "/api/kirjaudu": {"POST": kirjaudu},
         "/api/pin": {"GET": pin_get, "POST": pin_post},
