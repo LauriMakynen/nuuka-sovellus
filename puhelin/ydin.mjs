@@ -133,14 +133,14 @@ def _nuuka_kasittele(polku, metodi, runko_json):
     def tekoaly_asetus():
         return tulos(api.tekoaly_asetus(runko.get("paalla") is True, runko.get("avain")))
 
-    def tekoaly_vuosi_pyynto():
-        return tulos(api.tekoaly_vuosi_pyynto(runko.get("vuosi")))
+    def tekoaly_kysy_pyynto():
+        return tulos(api.tekoaly_kysy_pyynto(runko.get("laji"), runko.get("kysymys")))
 
-    def tekoaly_vuosi_vastaus():
-        return tulos(api.tekoaly_vuosi_vastaus(runko.get("vuosi"), runko.get("vastaus")))
+    def tekoaly_kysy_vastaus():
+        return tulos(api.tekoaly_kysy_vastaus(runko.get("laji"), runko.get("vastaus")))
 
-    def tekoaly_vuosi_virhe():
-        return tulos(api.tekoaly_vuosi_virhe(runko.get("vuosi"), runko.get("virhe")))
+    def tekoaly_kysy_virhe():
+        return tulos(api.tekoaly_kysy_virhe(runko.get("laji"), runko.get("virhe")))
 
     reitit = {
         "/api/tila": {"GET": tila},
@@ -160,9 +160,9 @@ def _nuuka_kasittele(polku, metodi, runko_json):
         "/api/tekoaly/vastaus": {"POST": tekoaly_vastaus},
         "/api/tekoaly/virhe": {"POST": tekoaly_virhe},
         "/api/tekoaly/asetus": {"POST": tekoaly_asetus},
-        "/api/tekoaly/vuosi/pyynto": {"POST": tekoaly_vuosi_pyynto},
-        "/api/tekoaly/vuosi/vastaus": {"POST": tekoaly_vuosi_vastaus},
-        "/api/tekoaly/vuosi/virhe": {"POST": tekoaly_vuosi_virhe},
+        "/api/tekoaly/kysy/pyynto": {"POST": tekoaly_kysy_pyynto},
+        "/api/tekoaly/kysy/vastaus": {"POST": tekoaly_kysy_vastaus},
+        "/api/tekoaly/kysy/virhe": {"POST": tekoaly_kysy_virhe},
     }
     if polku not in reitit:
         status, r = 404, {"virhe": "Tuntematon osoite: " + polku}

@@ -355,6 +355,10 @@ h2.tapkat>span{min-width:0;overflow-wrap:anywhere}
 .vakat{margin:6px 0 2px;font-size:13px;font-weight:700}
 .va-teksti p{margin:0 0 8px}.va-teksti p:last-child{margin:0}
 .va-napit{display:flex;gap:8px;margin-top:12px}
+.kysymykset{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.kysymykset button.kysymys{width:100%;text-align:left}
+#ky_oma{width:100%;box-sizing:border-box;font:inherit;resize:vertical}
+.kytaulu .vakat{margin-top:10px}
 .va-napit button{flex:1}
 .va-napit button.toissijainen{background:linear-gradient(180deg,var(--kortti),var(--kuoppa));color:var(--teksti);
 box-shadow:inset 0 1px 0 var(--kiilto),0 3px 0 var(--toissija-ala),0 7px 10px -6px rgba(var(--sv),.35)}
@@ -631,7 +635,7 @@ function varmuuskopioMuistutus(t, tanaan){
 // ---------- synkronointi kotikoneen kanssa ----------
 // Kotinäytön sovellus pysyy iPhonen muistissa päiviä, jolloin sivua ei ladata uudelleen eikä uusi versio tule perille.
 // Kotikone kertoo oman versionsa tilannekuvassa (tila.versio); jos se on uudempi kuin tämä sivu, sivu ladataan kerran.
-const SOVELLUSVERSIO = 46;
+const SOVELLUSVERSIO = 47;
 function tarkistaVersio(){
   if (!tila || !tila.versio || tila.versio <= SOVELLUSVERSIO || kirjoittaa()) return;
   let yritetty = null; try { yritetty = sessionStorage.getItem("ladattuVersio"); } catch(e){}
@@ -947,6 +951,7 @@ function nakymaTanaan(){
   ${(tila.virheet || []).length ? PAIKALLINEN ? virheetPaikallinen(tila.virheet) : `<div class="varoitus">Kotikone ei saanut laskettua kaikkea (${tila.virheet.map(esc).join("; ")}). Päiväbudjetti toimii; tarkempi syy lokissa (Nuuka-valikko → 3).</div>` : ""}
   ${viesti ? `<div class="ilmoitus">${esc(viesti)}</div>` : ""}
   ${paakortti(t, pros)}
+  ${PAIKALLINEN ? kysyLinkki() : ""}
   ${tuntikysely(t)}
   ${vuosikortti(true)}
   ${viikkokortti(true)}
@@ -1235,7 +1240,8 @@ function vuosikortti(tiivis){
 // Analyysi on tiliotteen mukainen (kuten Excel): pikakirjaukset eivät ole mukana. Muistissa pidetään viimeisin vastaus
 // ja se tilannekuva, jolle se haettiin: uusi tilannekuva (synkronointi, tuonti) mitätöi sen, ja seuraava piirto hakee
 // uuden. Haun ajan näkyy edellinen tallessa oleva analyysi (localStorage `analyysi`, ilman tapahtumarivejä).
-const ANALYYSI_OSIOT = [["vuosi", "Vuosi"], ["kuukausi", "Kuukausi"], ["sijoitukset", "Sijoitukset"], ["tilaukset", "Tilaukset"], ["tapahtumat", "Tapahtumat"]];
+// Kysy (Claude) vain puhelimen omassa tilassa
+const ANALYYSI_OSIOT = [["kysy", "Kysy"], ["vuosi", "Vuosi"], ["kuukausi", "Kuukausi"], ["sijoitukset", "Sijoitukset"], ["tilaukset", "Tilaukset"], ["tapahtumat", "Tapahtumat"]].filter(o => o[0] !== "kysy" || PAIKALLINEN);
 let analyysiData = null, analyysiTila = null;       // vastaus ja tilannekuva, jolle se on laskettu
 let analyysiHaku = null, analyysiVirhe = null;      // kesken oleva haku; virhe {tila, teksti, eiTiliotteita}
 let analyysiVanha = L.lue("analyysi", null);        // edellinen analyysi näytetään haun ajan
@@ -1277,6 +1283,7 @@ function nakymaAnalyysi(){
   let sisalto;
   // sijoitustavoitteet, tulevaisuuslaskuri ja rahavuodot tulevat tilannekuvasta: ne näkyvät, vaikka analyysi on kesken
   const tilasta = osio === "sijoitukset" ? sijoitusKortit() : osio === "tilaukset" ? vuotokortti(false) : "";
+  if (osio === "kysy") return `<h1>Analyysi</h1>${chipit}${kysyOsio()}`;     // ei tarvitse analyysiä
   if (!a) sisalto = (virhe ? "" : `<div class="kortti"><p class="ali" aria-live="polite">Lasketaan…</p></div>`) + tilasta;
   else if (osio === "vuosi") sisalto = vuosiOsio(a, analyysiVuosi);
   else if (osio === "kuukausi") sisalto = kuukausiOsio(a, analyysiKk);
@@ -1322,7 +1329,7 @@ function vuosiOsio(a, vuosi){
       : `<div class="rivi"><span>Kuukausia tiliotteella</span><span>${V.kuukaudet.length}</span></div>`}
     <p class="pieni-teksti" style="margin:10px 0 0">Tiliotteen mukaan · viimeisin ${esc(pvm)}</p></div>`;
   return valitsin + paa + vuosiYhteenveto(a, V) + vuosiKategoriakortti(V.kuukaudet, V.vuosi)
-    + (PAIKALLINEN ? vuosianalyysiKortti(V.vuosi) : "")
+    + (PAIKALLINEN ? vuosianalyysiKortti(V.vuosi, V.kuluva) : "")
     + (tila && tila.vuosi && tila.vuosi.vuosi === V.vuosi ? lisa(vuosikortti(false), kuukausiTiivistelmat(tila, null, PUSKURI_TAVOITE_KK).vuosi) : "");
 }
 // Kaavio ja yhteenvetorivit; vertailu edellisen vuoden samoihin kuukausiin, jos niistä on tietoa.
@@ -2336,21 +2343,9 @@ const PT = {
   aiTallennusVirhe: "Tallennus epäonnistui.",
   // Clauden vuosianalyysi (Analyysi → Vuosi)
   vaOtsikko: "Clauden vuosianalyysi",
-  vaSelitys: "Claude kommentoi vuoden kuukausilukuja: mikä oli olennaista, suurimmat muutokset, toteutuuko vuoden tavoite ja kaksi vinkkiä. Ennen lähetystä näet tarkalleen, mitä lähtee. Analyysi maksaa muutaman sentin.",
-  vaEiAvainta: `Vuosianalyysi käyttää samaa Anthropicin API-avainta kuin viikkokommentti. <a href="#asetukset">Anna avain asetuksissa</a>.`,
-  vaPyyda: "Pyydä Clauden vuosianalyysi",
-  vaUusi: "Pyydä uusi vuosianalyysi",
-  vaKootaan: "Kootaan lukuja…",
-  vaVainNama: "Claudelle lähtee vain nämä luvut",
-  vaVahvistusOhje: "Ei kauppojen nimiä, yksittäisiä ostoksia, päivämääriä, tilitietoja eikä nimiä. Mukana ovat vain täydet kuukaudet; kesken oleva kuukausi on vain vuoden arviossa.",
   vaLaheta: "Lähetä",
   vaLahetetaan: "Lähetetään…",
   vaPeruuta: "Peruuta",
-  vaOffline: "Ei verkkoyhteyttä. Mitään ei lähetetty.",
-  vaAvainEiKelpaa: "Analyysiä ei saatu: avain ei kelpaa. Tarkista avain asetuksista.",
-  vaMyohemmin: "Analyysiä ei saatu: yritä myöhemmin uudelleen.",
-  vaVerkko: "Analyysiä ei saatu: Claudeen ei saatu yhteyttä. Yritä myöhemmin uudelleen.",
-  vaEpaonnistui: "Analyysiä ei saatu.",
   vaTehty: p => "Analyysi tehty " + p + ".",
   vaMitaLahetettiin: "Mitä lähetettiin",
   vaKategoriat: "Menot kategorioittain",
@@ -2359,6 +2354,36 @@ const PT = {
   vaEuroina: "Eurot pyöristettyinä.",
   vaTavoite: x => `Säästötavoite ${x} €/kk.`,
   vaArvio: (a, t) => `Vuoden arvio ${a} €, vuoden tavoite ${t} €.`,
+  kyOtsikko: "Kysy Nuukalta",
+  kySelitys: "Claude vastaa lukujesi perusteella. Ennen lähetystä näet tarkalleen, mitä lähtee. Vastaus maksaa muutaman sentin.",
+  kyEiAvainta: `Kysy Nuukalta käyttää samaa Anthropicin API-avainta kuin viikkokommentti. <a href="#asetukset">Anna avain asetuksissa</a>.`,
+  kyKysymykset: {nyt: "Mikä tilanne nyt on?", viikko: "Miltä viikko ja kuukausi näyttävät?", vuosi: "Miten vuosi menee nykyisellään?"},
+  kyOmaKentta: "Tai kysy omin sanoin",
+  kyOmaVihje: "Esim. Mistä saisin 50 € kuussa lisää säästöön?",
+  kyOmaMuistutus: "Kysymyksesi lähtee Claudelle sellaisenaan – älä kirjoita siihen nimiä tai tilitietoja.",
+  kyKysy: "Kysy",
+  kyKootaan: "Kootaan lukuja…",
+  kyVainNama: "Claudelle lähtee vain tämä kysymys ja nämä luvut:",
+  kyVahvistusOhje: "Ei kauppojen nimiä, yksittäisiä ostoksia, päivämääriä, tilitietoja eikä nimiä.",
+  kyOffline: "Ei verkkoyhteyttä. Mitään ei lähetetty.",
+  kyAvainEiKelpaa: "Vastausta ei saatu: avain ei kelpaa. Tarkista avain asetuksista.",
+  kyMyohemmin: "Vastausta ei saatu: yritä myöhemmin uudelleen.",
+  kyVerkko: "Vastausta ei saatu: Claudeen ei saatu yhteyttä. Yritä myöhemmin uudelleen.",
+  kyEpaonnistui: "Vastausta ei saatu.",
+  kyVastattu: p => "Vastattu " + p + ".",
+  kyLinkki: "Kysy Nuukalta ›",
+  kyVuosiLinkki: "Kysy Nuukalta: Miten vuosi menee? ›",
+  kyNimet: {nyt: "Tilanne nyt", viikko: "Viikko ja kuukausi", vuosi: "Vuosi", kuukausi: "Kuukausi", paiva: "Päivä",
+    paivia_kuussa: "Päiviä kuussa", paivia_jaljella: "Päiviä jäljellä", paivabudjetti: "Päiväbudjetti",
+    kaytetty_tanaan: "Käytetty tänään", kaytetty_kuussa: "Käytetty kuussa", budjetti_kuussa: "Budjetti kuussa",
+    kuukautta_jaljella: "Kuukautta jäljellä", saastotavoite: "Säästötavoite", toipumistila: "Tavoite ei enää täyty",
+    vaje: "Vaje", ennuste: "Kuun ennuste", tulos: "Tulos", ala: "Vähintään", yla: "Enintään", rajat: "Kategoriarajat",
+    raja: "raja", kaytetty: "Käytetty", tila: "tila", kuluva_viikko: "Kuluva viikko",
+    paivia_kulunut: "Päiviä kulunut", budjetti: "Budjetti", kategoriat: "Kategoriat", edellinen_viikko: "Edellinen viikko",
+    vertailuviikkoja: "Vertailuviikkoja", viikon_luvut: "Viikon luvut", keskimaarainen_viikko: "Keskimääräinen viikko",
+    arjen_menot_kategorioittain: "Arjen menot kategorioittain", vertailukuukausia: "Vertailukuukausia",
+    kuussa: "kuussa", keskimaarin_3kk: "keskimäärin", keskimaarin: "keskimäärin", muuttuvat: "Arjen menot",
+    menot: "Kaikki menot", sisaan: "Rahaa sisään", ulos: "Rahaa ulos", nollapaivat: "Nollapäivät", ostoksia: "Ostoksia"},
 };
 let pinTila = null;            // null = selvitetään, "valinta" = ensikäynnistys, "kirjaudu" = lukittu, "ok" = auki
 let pinKiire = false, nollausAuki = false;
@@ -2804,51 +2829,113 @@ window.tallennaTekoaly = function(e){
   return false;
 };
 window.poistaAvain = function(){ if (confirm(PT.aiPoistoVahvistus)) tallennaAi({paalla: false, avain: "poista"}); };
-// ----- Clauden vuosianalyysi: napin painalluksesta; luvut näytetään ja vahvistetaan ennen kuin mitään lähtee -----
-// Python kokoaa luvut ja rungon (/api/tekoaly/vuosi/pyynto, tekoaly.vuosi_lahetettavat). Vahvistettava pyyntö (avain
-// mukaan lukien) on vain muistissa: Peruuta unohtaa sen, eikä mitään lähetetä. Yksi pyyntö kerrallaan (vaKiire).
-// Tallennetut analyysit tulevat tilannekuvasta (tila.tekoaly.vuosianalyysi[vuosi] = {teksti, aika, lahetetty}).
-let vaKiire = false, vaVahvistus = null, vaViesti = null;     // vaViesti = {vuosi, teksti}
-async function pyydaVuosianalyysi(vuosi, deps){
+// ----- Kysy Nuukalta: valmiit kysymykset ja oma kysymys; luvut näytetään ja vahvistetaan ennen kuin mitään lähtee -----
+// Python kokoaa luvut ja rungon (/api/tekoaly/kysy/pyynto, tekoaly.kysy_lahetettavat). Vahvistettava pyyntö (avain
+// mukaan lukien) on vain muistissa: Peruuta unohtaa sen, eikä mitään lähetetä. Yksi pyyntö kerrallaan (kyKiire).
+// Tallennetut vastaukset tulevat tilannekuvasta (tila.tekoaly.kysy[laji] = {teksti, aika, lahetetty, kysymys}).
+// Vanhat vuosianalyysit (tila.tekoaly.vuosianalyysi) näytetään Vuosi-osiossa.
+const KYSY_LAJIT = ["nyt", "viikko", "vuosi"];
+let kyKiire = false, kyVahvistus = null, kyViesti = null;
+async function pyydaKysy(laji, kysymys, deps){
   const k = (deps && deps.kutsu) || kutsu, nav = (deps && deps.navigator) || navigator, pp = (deps && deps.piirra) || piirra;
-  if (vaKiire) return;
-  vaVahvistus = null;
-  if (nav.onLine === false){ vaViesti = {vuosi, teksti: PT.vaOffline}; pp(); return; }
-  vaKiire = true; vaViesti = null; pp();
+  if (kyKiire) return;
+  kyVahvistus = null;
+  if (nav.onLine === false){ kyViesti = PT.kyOffline; pp(); return; }
+  kyKiire = true; kyViesti = null; pp();
   try {
-    const p = await k("/api/tekoaly/vuosi/pyynto", {vuosi});
-    if (p.v && p.v.ok) vaVahvistus = {vuosi, tiedot: p.v.tiedot, runko: p.v.runko, avain: p.v.avain};
-    else vaViesti = {vuosi, teksti: (p.v && p.v.virhe) || PT.vaEpaonnistui};
-  } catch(e){ vaViesti = {vuosi, teksti: virheTekstiPaikallinen(e)}; }
-  finally { vaKiire = false; pp(); }
+    if (!deps && jono.length) await synkronoi(false).catch(() => {});   // juuri kirjatut ostot mukaan
+    const p = await k("/api/tekoaly/kysy/pyynto", laji === "oma" ? {laji, kysymys: String(kysymys || "")} : {laji});
+    if (p.v && p.v.ok) kyVahvistus = {laji, kysymys: p.v.kysymys, tiedot: p.v.tiedot, runko: p.v.runko, avain: p.v.avain};
+    else kyViesti = (p.v && p.v.virhe) || PT.kyEpaonnistui;
+  } catch(e){ kyViesti = virheTekstiPaikallinen(e); }
+  finally { kyKiire = false; pp(); }
 }
-function peruutaVuosianalyysi(deps){ vaVahvistus = null; vaViesti = null; ((deps && deps.piirra) || piirra)(); }
+function peruutaKysy(deps){ kyVahvistus = null; kyViesti = null; ((deps && deps.piirra) || piirra)(); }
 // Lähettää vain vahvistetun pyynnön; ilman verkkoa ei mitään (vahvistus jää, voi lähettää, kun verkko palaa).
-async function lahetaVuosianalyysi(deps){
+async function lahetaKysy(deps){
   const k = (deps && deps.kutsu) || kutsu, f = (deps && deps.fetch) || ((u, i) => fetch(u, i));
   const nav = (deps && deps.navigator) || navigator, pp = (deps && deps.piirra) || piirra;
   const aikaraja = (deps && deps.aikaraja) || AI_AIKARAJA_MS;
-  const p = vaVahvistus;
-  if (vaKiire || !p) return;
-  if (nav.onLine === false){ vaViesti = {vuosi: p.vuosi, teksti: PT.vaOffline}; pp(); return; }
-  vaKiire = true; vaViesti = null; pp();
+  const p = kyVahvistus;
+  if (kyKiire || !p) return;
+  if (nav.onLine === false){ kyViesti = PT.kyOffline; pp(); return; }
+  kyKiire = true; kyViesti = null; pp();
   try {
     let h = null, virhe = null;
     try { h = await claudeHaku(f, p.avain, p.runko, aikaraja); } catch(e){ virhe = "verkko"; }   // myös aikaraja
     if (!virhe && h.status !== 200) virhe = "HTTP " + h.status;
     else if (!virhe && h.vastaus === undefined) virhe = "vastaus";
-    vaVahvistus = null;
-    const t = virhe ? await k("/api/tekoaly/vuosi/virhe", {vuosi: p.vuosi, virhe})
-      : await k("/api/tekoaly/vuosi/vastaus", {vuosi: p.vuosi, vastaus: h.vastaus});
+    kyVahvistus = null;
+    const t = virhe ? await k("/api/tekoaly/kysy/virhe", {laji: p.laji, virhe})
+      : await k("/api/tekoaly/kysy/vastaus", {laji: p.laji, vastaus: h.vastaus});
     if (t.v && t.v.tila && t.v.tila.ok){ tila = t.v.tila; L.kirjoita("tila", tila); }
-    if (virhe || !(t.v && t.v.ok)) vaViesti = {vuosi: p.vuosi, teksti: vuosiSyy(virhe || "ei vastausta")};
-  } catch(e){ vaViesti = {vuosi: p.vuosi, teksti: virheTekstiPaikallinen(e)}; }
-  finally { vaVahvistus = null; vaKiire = false; pp(); }
+    if (virhe || !(t.v && t.v.ok)) kyViesti = kysySyy(virhe || "ei vastausta");
+  } catch(e){ kyViesti = virheTekstiPaikallinen(e); }
+  finally { kyVahvistus = null; kyKiire = false; pp(); }
 }
-function vuosiSyy(virhe){
-  return /^HTTP 40[13]$/.test(virhe) ? PT.vaAvainEiKelpaa : virhe === "verkko" ? PT.vaVerkko : PT.vaMyohemmin;
+function kysySyy(virhe){
+  return /^HTTP 40[13]$/.test(virhe) ? PT.kyAvainEiKelpaa : virhe === "verkko" ? PT.kyVerkko : PT.kyMyohemmin;
 }
-// Lähetettävät (tai lähetetyt) luvut luettavana taulukkona: kuukaudet ja yhteensä, kategoriat taitettuna.
+// Lähetettävät (tai lähetetyt) luvut luettavana: rivit nimi – arvo, sisäkkäiset osat väliotsikoin, listat taitettuina.
+function kysyTiedotTaulukko(t, avain){
+  if (!t || typeof t !== "object") return "";
+  if (Array.isArray(t.kuukaudet) && "vuosi" in t) return vuosiTiedotTaulukko(t, avain);
+  const n = x => typeof x === "number" ? x.toLocaleString("fi-FI") : x === true ? "kyllä" : x === false ? "ei" : esc(x);
+  const nimi = k => esc(PT.kyNimet[k] || k.replace(/_/g, " ").replace(/^./, c => c.toUpperCase()));
+  const arvonNimi = k => k === "viikko" ? "viikko" : nimi(k);     // luku "viikko" = viikon numero
+  const rivit = (o, pol) => Object.entries(o).filter(([, v]) => v !== null && v !== undefined).map(([k, v]) => {
+    if (Array.isArray(v)) return v.length ? taitto(avain + "_" + pol + k, `<span>${nimi(k)} (${v.length})</span>`,
+      v.map(x => `<div class="rivi pieni"><span>${esc(Object.values(x)[0])}</span><span>${Object.entries(x).slice(1)
+        .map(([kk, y]) => `${arvonNimi(kk)} ${n(y)}`).join(" · ")}</span></div>`).join("")) : "";
+    if (typeof v === "object") return Object.keys(v).length ? (k === "vuosi" ? `<p class="vakat">${nimi(k)}</p>${vuosiTiedotTaulukko(v, avain + "_v")}`
+      : `<p class="vakat">${nimi(k)}</p>${rivit(v, pol + k + "_")}`) : "";
+    return `<div class="rivi pieni"><span>${k === "viikko" ? "Viikko" : nimi(k)}</span><span>${n(v)}</span></div>`;
+  }).join("");
+  return `<div class="kytaulu">${rivit(t, "")}</div><p class="pieni-teksti" style="margin:8px 0 0">${PT.vaEuroina}</p>`;
+}
+function vaKappaleet(teksti){
+  return String(teksti || "").trim().split(/\n\s*\n/).map(k => `<p>${esc(k.trim()).replace(/\n/g, "<br>")}</p>`).join("");
+}
+function pvmLyhyt(aika){ return aika ? aika.slice(0, 10).split("-").reverse().map(Number).join(".") : ""; }
+function kysyOsio(){
+  const ai = (tila && tila.tekoaly) || {};
+  const alku = `<div class="kortti paa" id="kysy"><div class="neule" aria-hidden="true"></div><h2>${PT.kyOtsikko}</h2>`;
+  if (!ai.avain_annettu) return `${alku}<p class="ali" style="margin:0">${PT.kyEiAvainta}</p></div>`;
+  const virhe = ai.kysy_virhe ? kysySyy(ai.kysy_virhe.virhe) : "";
+  const viesti = kyViesti || (!kyVahvistus && !kyKiire ? virhe : "");
+  const viestiOsa = viesti ? `<p class="ali" role="status" style="margin:10px 0 0">${esc(viesti)}</p>` : "";
+  const v = kyVahvistus;
+  if (v) return `${alku}<p style="margin:0 0 4px"><b>${esc(v.kysymys)}</b></p>
+    <p style="margin:0 0 6px">${PT.kyVainNama}</p>
+    ${kysyTiedotTaulukko(v.tiedot, "ky_vahvistus")}
+    <p class="ali" style="margin:8px 0 0">${PT.kyVahvistusOhje}</p>${viestiOsa}
+    <div class="va-napit"><button type="button" onclick="lahetaKysy()"${kyKiire ? " disabled" : ""}>${kyKiire ? PT.vaLahetetaan : PT.vaLaheta}</button>
+      <button type="button" class="toissijainen" onclick="peruutaKysy()"${kyKiire ? " disabled" : ""}>${PT.vaPeruuta}</button></div></div>`;
+  const napit = KYSY_LAJIT.map(l => `<li><button type="button" class="kysymys" onclick="pyydaKysy('${l}')"${kyKiire ? " disabled" : ""}>${esc(PT.kyKysymykset[l])}</button></li>`).join("");
+  const kysyKortti = `${alku}<p class="ali" style="margin:0 0 10px">${PT.kySelitys}</p>
+    <ul class="kysymykset">${napit}</ul>
+    <form onsubmit="return kysyOma(event)" autocomplete="off" style="margin-top:12px">
+      <label class="ali" for="ky_oma" style="display:block">${PT.kyOmaKentta}</label>
+      <textarea id="ky_oma" rows="2" maxlength="300" placeholder="${PT.kyOmaVihje}"></textarea>
+      <p class="pieni-teksti" style="margin:4px 0 8px">${PT.kyOmaMuistutus}</p>
+      <button type="submit"${kyKiire ? " disabled" : ""}>${kyKiire ? PT.kyKootaan : PT.kyKysy}</button></form>${viestiOsa}</div>`;
+  const vastaukset = KYSY_LAJIT.concat(["oma"]).map(l => [l, (ai.kysy || {})[l]]).filter(([, x]) => x && x.teksti)
+    .sort((x, y) => String(y[1].aika).localeCompare(String(x[1].aika)))
+    .map(([l, x]) => `<div class="kortti"><h2>${esc(x.kysymys || PT.kyKysymykset[l] || "")}</h2>
+      <div class="va-teksti">${vaKappaleet(x.teksti)}</div>
+      <p class="pieni-teksti" style="margin:8px 0 4px">${PT.kyVastattu(esc(pvmLyhyt(x.aika)))}</p>
+      ${taitto("ky_lahetetty_" + l, `<span>${PT.vaMitaLahetettiin}</span>`, kysyTiedotTaulukko(x.lahetetty, "ky_l_" + l))}</div>`).join("");
+  return kysyKortti + vastaukset;
+}
+window.kysyOma = function(e){ e.preventDefault(); pyydaKysy("oma", document.getElementById("ky_oma").value); return false; };
+window.kysyToon = function(l){ analyysiOsio = "kysy"; L.kirjoita("analyysiOsio", "kysy"); if (l) pyydaKysy(l); };
+// Tänään: yksi rivi Analyysi → Kysy (vain kun avain on annettu)
+function kysyLinkki(){
+  return tila && tila.tekoaly && tila.tekoaly.avain_annettu
+    ? `<p class="ali" style="text-align:center;margin:4px 0 12px"><a href="#analyysi" onclick="kysyToon()">${PT.kyLinkki}</a></p>` : "";
+}
+// Lähetetyt luvut luettavana taulukkona: kuukaudet ja yhteensä, kategoriat taitettuna (vuoden kysymys ja vanhat
+// vuosianalyysit).
 function vuosiTiedotTaulukko(t, avain){
   if (!t || !Array.isArray(t.kuukaudet)) return "";
   const n = x => (Number(x) || 0).toLocaleString("fi-FI");
@@ -2865,30 +2952,16 @@ function vuosiTiedotTaulukko(t, avain){
   return `${taulu}${taitto(avain, `<span>${PT.vaKategoriat}</span>`, kat)}
     <p class="pieni-teksti" style="margin:8px 0 0">${PT.vaTavoite(n(t.saastotavoite))}${e ? " " + PT.vaArvio((e.arvio > 0 ? "+" : "") + n(e.arvio), n(e.tavoite)) : ""} ${PT.vaEuroina}</p>`;
 }
-function vaKappaleet(teksti){
-  return String(teksti || "").trim().split(/\n\s*\n/).map(k => `<p>${esc(k.trim()).replace(/\n/g, "<br>")}</p>`).join("");
-}
-function vuosianalyysiKortti(vuosi){
+// Vuosi-osio: aiemmin tehty vuosianalyysi (vain luku) ja kuluvalle vuodelle oikotie vuoden kysymykseen.
+function vuosianalyysiKortti(vuosi, kuluva){
   const ai = (tila && tila.tekoaly) || {};
-  const alku = `<div class="kortti" id="vuosianalyysi"><h2>${PT.vaOtsikko}</h2>`;
-  if (!ai.avain_annettu) return `${alku}<p class="ali" style="margin:0">${PT.vaEiAvainta}</p></div>`;
-  const viesti = vaViesti && vaViesti.vuosi === vuosi ? vaViesti.teksti
-    : ai.vuosi_virhe && ai.vuosi_virhe.vuosi === vuosi ? vuosiSyy(ai.vuosi_virhe.virhe) : "";
-  const viestiOsa = viesti ? `<p class="ali" role="status" style="margin:10px 0 0">${esc(viesti)}</p>` : "";
-  const v = vaVahvistus && vaVahvistus.vuosi === vuosi ? vaVahvistus : null;
-  if (v) return `${alku}<p style="margin:0 0 6px"><b>${PT.vaVainNama}</b></p>
-    ${vuosiTiedotTaulukko(v.tiedot, "va_vahvistus")}
-    <p class="ali" style="margin:8px 0 0">${PT.vaVahvistusOhje}</p>${viestiOsa}
-    <div class="va-napit"><button type="button" onclick="lahetaVuosianalyysi()"${vaKiire ? " disabled" : ""}>${vaKiire ? PT.vaLahetetaan : PT.vaLaheta}</button>
-      <button type="button" class="toissijainen" onclick="peruutaVuosianalyysi()"${vaKiire ? " disabled" : ""}>${PT.vaPeruuta}</button></div></div>`;
   const va = (ai.vuosianalyysi || {})[String(vuosi)];
-  const aika = va && va.aika ? va.aika.slice(0, 10).split("-").reverse().map(Number).join(".") : "";
-  const vastaus = va ? `<div class="ilmoitus va-teksti" style="margin-top:0">${vaKappaleet(va.teksti)}</div>
-    <p class="pieni-teksti" style="margin:0 0 4px">${PT.vaTehty(esc(aika))}</p>
-    ${taitto("va_lahetetty", `<span>${PT.vaMitaLahetettiin}</span>`, vuosiTiedotTaulukko(va.lahetetty, "va_lahetetty_kat"))}`
-    : `<p class="ali" style="margin:0">${PT.vaSelitys}</p>`;
-  return `${alku}${vastaus}${viestiOsa}<div style="height:12px"></div>
-    <button type="button" onclick="pyydaVuosianalyysi(${Number(vuosi)})"${vaKiire ? " disabled" : ""}>${vaKiire ? PT.vaKootaan : va ? PT.vaUusi : PT.vaPyyda}</button></div>`;
+  const linkki = kuluva && ai.avain_annettu
+    ? `<p class="ali" style="margin:${va ? "12px" : "0"} 0 0"><a href="#analyysi" onclick="kysyToon('vuosi');piirra();return false">${PT.kyVuosiLinkki}</a></p>` : "";
+  if (!va && !linkki) return "";
+  return `<div class="kortti" id="vuosianalyysi"><h2>${PT.vaOtsikko}</h2>${va ? `<div class="ilmoitus va-teksti" style="margin-top:0">${vaKappaleet(va.teksti)}</div>
+    <p class="pieni-teksti" style="margin:0 0 4px">${PT.vaTehty(esc(pvmLyhyt(va.aika)))}</p>
+    ${taitto("va_lahetetty", `<span>${PT.vaMitaLahetettiin}</span>`, vuosiTiedotTaulukko(va.lahetetty, "va_lahetetty_kat"))}` : ""}${linkki}</div>`;
 }
 // ---------- paikallinen tila: loppu ----------
 
@@ -2950,7 +3023,7 @@ harkintakortti = turva(harkintakortti); kirjauslomake = turva(kirjauslomake);
 luokittelukortti = turva(luokittelukortti); tuontikortti = turva(tuontikortti);
 varmuuskopiokortti = turva(varmuuskopiokortti);
 vuosiOsio = turva(vuosiOsio); vuosiYhteenveto = turva(vuosiYhteenveto); vuosiKaavio = turva(vuosiKaavio);
-vuosiKategoriakortti = turva(vuosiKategoriakortti); vuosianalyysiKortti = turva(vuosianalyysiKortti);
+vuosiKategoriakortti = turva(vuosiKategoriakortti); vuosianalyysiKortti = turva(vuosianalyysiKortti); kysyOsio = turva(kysyOsio);
 kuukausiOsio = turva(kuukausiOsio); sijoituksetOsio = turva(sijoituksetOsio); sijoitusKaavio = turva(sijoitusKaavio);
 tilauksetOsio = turva(tilauksetOsio); tapahtumatOsio = turva(tapahtumatOsio); osuvuuskortti = turva(osuvuuskortti);
 let piirtoOdottaa = false;

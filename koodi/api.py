@@ -147,50 +147,45 @@ def tekoaly_asetus(paalla, avain=None, tanaan=None):
     return {"ok": True, "tila": bu.tilannekuva(tanaan)}
 
 
-# ---------------------------------------------------------------- Clauden vuosianalyysi (vain puhelimen oma tila)
+# ---------------------------------------------------------------- Kysy Nuukalta (vain puhelimen oma tila)
 # Napin painalluksesta: pyynto antaa lähetettävät luvut, rungon ja avaimen; selain näyttää luvut ja lähettää vasta
-# käyttäjän vahvistettua. Tallennetut analyysit näkyvät tilannekuvassa (tila()["tekoaly"]["vuosianalyysi"]).
+# käyttäjän vahvistettua. Tallennetut vastaukset näkyvät tilannekuvassa (tila()["tekoaly"]["kysy"]). Vuoden kysymys
+# korvasi erillisen vuosianalyysin; vanhat vuosianalyysit näkyvät edelleen (tila()["tekoaly"]["vuosianalyysi"]).
 
-def _vuosi(vuosi):
-    try:
-        v = int(vuosi)
-    except (TypeError, ValueError):
-        return None
-    return v if 2000 <= v <= 2100 else None
-
-
-def tekoaly_vuosi_pyynto(vuosi, tanaan=None):
+def tekoaly_kysy_pyynto(laji, kysymys=None, tanaan=None):
     import tekoaly
-    v = _vuosi(vuosi)
-    if v is None:
-        return {"ok": False, "virhe": "Vuosi puuttuu."}
+    if laji not in tekoaly.LAJIT:
+        return {"ok": False, "virhe": "Tuntematon kysymys."}
     avain = tekoaly.avain()
     if not avain:
         return {"ok": False, "virhe": "Anna ensin API-avain asetuksissa."}
-    a = bu.analyysi(tanaan)
-    tiedot = tekoaly.vuosi_lahetettavat(a, v, bu.lataa()["aset"].get("saastotavoite")) if a else None
+    teksti = tekoaly.kysymysteksti(laji, kysymys)
+    if not teksti:
+        return {"ok": False, "virhe": "Kirjoita kysymys."}
+    tiedot = tekoaly.kysy_lahetettavat(laji, tanaan)
     if not tiedot:
-        return {"ok": False, "virhe": "Vuodelta ei ole vielä yhtään täyttä kuukautta tiliotteella."}
-    tekoaly.merkitse_vuosi_lahetettavaksi(v, tiedot)
-    return {"ok": True, "vuosi": v, "tiedot": tiedot, "runko": tekoaly.vuosi_pyynto_runko(tiedot), "avain": avain}
+        return {"ok": False, "virhe": "Vuodelta ei ole vielä yhtään täyttä kuukautta tiliotteella." if laji == "vuosi"
+                else "Lukuja ei vielä ole: tuo ensin tiliote."}
+    tekoaly.merkitse_kysy_odottaa(laji, tiedot, teksti)
+    return {"ok": True, "laji": laji, "kysymys": teksti, "tiedot": tiedot,
+            "runko": tekoaly.kysy_pyynto_runko(teksti, tiedot), "avain": avain}
 
 
-def tekoaly_vuosi_vastaus(vuosi, vastaus, tanaan=None):
+def tekoaly_kysy_vastaus(laji, vastaus, tanaan=None):
     import tekoaly
-    v = _vuosi(vuosi)
-    if v is None or not tekoaly.lue().get("vuosi_odottaa"):
-        return {"ok": False, "virhe": "Pyyntöä ei löytynyt; pyydä analyysi uudelleen."}
-    if not tekoaly.tallenna_vuosi_vastaus(v, vastaus):
-        return {"ok": False, "virhe": "Claude ei antanut analyysiä.", "tila": bu.tilannekuva(tanaan)}
+    o = tekoaly.lue().get("kysy_odottaa")
+    if laji not in tekoaly.LAJIT or not (isinstance(o, dict) and o.get("laji") == laji):
+        return {"ok": False, "virhe": "Pyyntöä ei löytynyt; kysy uudelleen."}
+    if not tekoaly.tallenna_kysy_vastaus(laji, vastaus):
+        return {"ok": False, "virhe": "Claude ei antanut vastausta.", "tila": bu.tilannekuva(tanaan)}
     return {"ok": True, "tila": bu.tilannekuva(tanaan)}
 
 
-def tekoaly_vuosi_virhe(vuosi, virhe, tanaan=None):
+def tekoaly_kysy_virhe(laji, virhe, tanaan=None):
     import tekoaly
-    v = _vuosi(vuosi)
-    if v is None:
-        return {"ok": False, "virhe": "Vuosi puuttuu."}
-    tekoaly.vuosi_epaonnistui(v, str(virhe or "virhe"))
+    if laji not in tekoaly.LAJIT:
+        return {"ok": False, "virhe": "Tuntematon kysymys."}
+    tekoaly.kysy_epaonnistui(laji, str(virhe or "virhe"))
     return {"ok": True, "tila": bu.tilannekuva(tanaan)}
 
 
