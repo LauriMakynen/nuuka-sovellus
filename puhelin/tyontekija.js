@@ -54,4 +54,4 @@ const palvele = luoPalvelija({
   tallenna: (pyodide) => synkronoi(pyodide, false),
   laheta: (v) => self.postMessage(v),
 });
-self.onmessage = (e) => { palvele(e.data); };
+self.onmessage = (e) => { void palvele(e.data); };   // palvele ei hylkää koskaan: jokainen pyyntö saa vastauksen

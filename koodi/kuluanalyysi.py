@@ -1575,7 +1575,6 @@ def muotoile(ch, legenda=True, arvot=False):
     ch.x_axis.delete = False
     ch.y_axis.delete = False
     ch.y_axis.numFmt = '#,##0 €'
-    ch.y_axis.majorGridlines = ch.y_axis.majorGridlines
     ch.x_axis.txPr = teksti(900)
     ch.y_axis.txPr = teksti(900)
     ch.x_axis.tickLblPos = "low"

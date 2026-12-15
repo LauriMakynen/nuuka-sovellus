@@ -574,7 +574,7 @@ function varmuuskopioMuistutus(t, tanaan){
 // ---------- synkronointi kotikoneen kanssa ----------
 // Kotinäytön sovellus pysyy iPhonen muistissa päiviä, jolloin sivua ei ladata uudelleen eikä uusi versio tule perille.
 // Kotikone kertoo oman versionsa tilannekuvassa (tila.versio); jos se on uudempi kuin tämä sivu, sivu ladataan kerran.
-const SOVELLUSVERSIO = 38;
+const SOVELLUSVERSIO = 39;
 function tarkistaVersio(){
   if (!tila || !tila.versio || tila.versio <= SOVELLUSVERSIO || kirjoittaa()) return;
   let yritetty = null; try { yritetty = sessionStorage.getItem("ladattuVersio"); } catch(e){}
@@ -2186,9 +2186,16 @@ window.arvioOhjeVaihda = arvioOhjeVaihda; window.synkronoi = synkronoi; window.k
 // Yksittäisen kortin virhe ei saa pysäyttää koko näkymää (silloin sovellus näyttäisi jumittuneelta).
 function turva(f){ return function(){ try { return f.apply(this, arguments); }
   catch(e){ console.error(f.name, e); return `<div class="varoitus">Osa näkymästä ei auennut (${esc(f.name)}: ${esc(e.message)}). Muu sovellus toimii.</div>`; } }; }
-["paakortti","tuntikysely","nuukaAani","vuosikortti","viikkokortti","kuunPaatosKortti","vuotokortti","rajakortti","harkintaTanaan",
- "tavoiteTanaan","kaavio","arviomittari","tavoitekortti","varallisuuskortti","puskurikortti","vuosimenokortti","tulevaisuuskortti",
- "harkintakortti","kirjauslomake","luokittelukortti","tuontikortti","varmuuskopiokortti"].forEach(n => { try { eval(n + " = turva(" + n + ")"); } catch(e){} });
+paakortti = turva(paakortti); tuntikysely = turva(tuntikysely); nuukaAani = turva(nuukaAani);
+vuosikortti = turva(vuosikortti); viikkokortti = turva(viikkokortti);
+kuunPaatosKortti = turva(kuunPaatosKortti); vuotokortti = turva(vuotokortti); rajakortti = turva(rajakortti);
+harkintaTanaan = turva(harkintaTanaan); tavoiteTanaan = turva(tavoiteTanaan); kaavio = turva(kaavio);
+arviomittari = turva(arviomittari); tavoitekortti = turva(tavoitekortti);
+varallisuuskortti = turva(varallisuuskortti); puskurikortti = turva(puskurikortti);
+vuosimenokortti = turva(vuosimenokortti); tulevaisuuskortti = turva(tulevaisuuskortti);
+harkintakortti = turva(harkintakortti); kirjauslomake = turva(kirjauslomake);
+luokittelukortti = turva(luokittelukortti); tuontikortti = turva(tuontikortti);
+varmuuskopiokortti = turva(varmuuskopiokortti);
 let piirtoOdottaa = false;
 function kirjoittaa(){ const a = document.activeElement; return !!(a && a.matches && a.matches("input,select,textarea")); }
 // taustalla tapahtuva päivitys ei saa piirtää näkymää uudelleen kesken kirjoittamisen (kenttä tyhjenisi)

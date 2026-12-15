@@ -1,6 +1,6 @@
 // Säästösovelluksen service worker: tallentaa sovelluksen puhelimeen, jotta se aukeaa myös ilman yhteyttä Maciin.
 // Polut ovat suhteellisia tämän tiedoston sijaintiin, joten sovellus toimii myös alikansiossa (puhelimen oma tila).
-const VERSIO = "saasto-v38";
+const VERSIO = "saasto-v39";
 // Pyodide (~13 Mt) omassa välimuistissaan: sovelluspäivitys ei lataa sitä uudelleen, vain Pyodiden version vaihto.
 // Koonti (tyokalut/kokoa_puhelin.py) asettaa version ja täyttää listan; kotikonetilassa lista on tyhjä.
 const PYODIDE_VERSIO = "pyodide-314.0.8";
@@ -33,7 +33,7 @@ self.addEventListener("fetch", e => {
   if (e.request.mode === "navigate") {
     // sovellussivu: ensin Macilta (uusin versio), jos Mac ei vastaa 3 s:ssa, puhelimeen tallennettu versio
     e.respondWith(caches.open(VERSIO).then(async c => {
-      const verkosta = fetch(e.request).then(r => { if (r.ok) c.put("./", r.clone()); return r; });
+      const verkosta = fetch(e.request).then(r => { if (r.ok) c.put("./", r.clone()).catch(() => {}); return r; });
       const aikaraja = new Promise(ok => setTimeout(() => ok(null), 3000));
       try {
         const r = await Promise.race([verkosta, aikaraja]);
@@ -57,7 +57,7 @@ self.addEventListener("fetch", e => {
   }
   e.respondWith(caches.open(VERSIO).then(async c => {
     const tallessa = await c.match(avain);
-    const verkosta = fetch(e.request).then(r => { if (r.ok) c.put(avain, r.clone()); return r; }).catch(() => null);
+    const verkosta = fetch(e.request).then(r => { if (r.ok) c.put(avain, r.clone()).catch(() => {}); return r; }).catch(() => null);
     return tallessa || (await verkosta) || new Response("Ei yhteyttä", {status: 503});
   }));
 });
