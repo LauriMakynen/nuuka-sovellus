@@ -129,6 +129,15 @@ def _nuuka_kasittele(polku, metodi, runko_json):
     def tekoaly_asetus():
         return tulos(api.tekoaly_asetus(runko.get("paalla") is True, runko.get("avain")))
 
+    def tekoaly_vuosi_pyynto():
+        return tulos(api.tekoaly_vuosi_pyynto(runko.get("vuosi")))
+
+    def tekoaly_vuosi_vastaus():
+        return tulos(api.tekoaly_vuosi_vastaus(runko.get("vuosi"), runko.get("vastaus")))
+
+    def tekoaly_vuosi_virhe():
+        return tulos(api.tekoaly_vuosi_virhe(runko.get("vuosi"), runko.get("virhe")))
+
     reitit = {
         "/api/tila": {"GET": tila},
         "/api/analyysi": {"GET": analyysi},
@@ -146,6 +155,9 @@ def _nuuka_kasittele(polku, metodi, runko_json):
         "/api/tekoaly/vastaus": {"POST": tekoaly_vastaus},
         "/api/tekoaly/virhe": {"POST": tekoaly_virhe},
         "/api/tekoaly/asetus": {"POST": tekoaly_asetus},
+        "/api/tekoaly/vuosi/pyynto": {"POST": tekoaly_vuosi_pyynto},
+        "/api/tekoaly/vuosi/vastaus": {"POST": tekoaly_vuosi_vastaus},
+        "/api/tekoaly/vuosi/virhe": {"POST": tekoaly_vuosi_virhe},
     }
     if polku not in reitit:
         status, r = 404, {"virhe": "Tuntematon osoite: " + polku}

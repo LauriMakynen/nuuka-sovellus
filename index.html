@@ -332,6 +332,18 @@ a.rivi.tap{color:inherit;text-decoration:none}
 .rivi.tap.tuntematon{background:var(--huom-bg);border-top-color:transparent;border-radius:10px;padding:8px 10px;margin:3px 0}
 .rivi.tap.tuntematon .pieni-teksti{color:var(--huom-teksti);font-weight:700}
 .rivi.tap>span:last-child{white-space:nowrap}
+/* Clauden vuosianalyysi (v44): lähetettävät luvut taulukkona, vastaus ja vahvistusnapit */
+.vataulu{display:grid;grid-template-columns:auto repeat(4,minmax(0,1fr));font-size:13px;font-variant-numeric:tabular-nums;margin:4px 0}
+.vataulu>span{padding:6px 0 6px 6px;border-top:1px solid var(--raja);text-align:right;white-space:nowrap}
+.vataulu>.vk{text-align:left;padding-left:0}
+.vataulu>.vo{border-top:0;font-size:12px;font-weight:700;color:var(--heikko)}
+.vataulu>.vy{font-weight:700;border-top-width:2px}
+.vakat{margin:6px 0 2px;font-size:13px;font-weight:700}
+.va-teksti p{margin:0 0 8px}.va-teksti p:last-child{margin:0}
+.va-napit{display:flex;gap:8px;margin-top:12px}
+.va-napit button{flex:1}
+.va-napit button.toissijainen{background:linear-gradient(180deg,var(--kortti),var(--kuoppa));color:var(--teksti);
+box-shadow:inset 0 1px 0 var(--kiilto),0 3px 0 var(--toissija-ala),0 7px 10px -6px rgba(var(--sv),.35)}
 @keyframes pomppu{0%{transform:scale(1)}45%{transform:scale(1.18)}100%{transform:scale(1)}}
 </style></head><body><div id="palaute-alue"></div><div id="palaute-aanet" class="vain-ruudunlukija" role="status" aria-live="polite"></div><main id="sisalto"><p class="ali">Ladataan…</p></main>
 <nav id="nav">
@@ -605,7 +617,7 @@ function varmuuskopioMuistutus(t, tanaan){
 // ---------- synkronointi kotikoneen kanssa ----------
 // Kotinäytön sovellus pysyy iPhonen muistissa päiviä, jolloin sivua ei ladata uudelleen eikä uusi versio tule perille.
 // Kotikone kertoo oman versionsa tilannekuvassa (tila.versio); jos se on uudempi kuin tämä sivu, sivu ladataan kerran.
-const SOVELLUSVERSIO = 43;
+const SOVELLUSVERSIO = 44;
 function tarkistaVersio(){
   if (!tila || !tila.versio || tila.versio <= SOVELLUSVERSIO || kirjoittaa()) return;
   let yritetty = null; try { yritetty = sessionStorage.getItem("ladattuVersio"); } catch(e){}
@@ -1294,6 +1306,7 @@ function vuosiOsio(a, vuosi){
       : `<div class="rivi"><span>Kuukausia tiliotteella</span><span>${V.kuukaudet.length}</span></div>`}
     <p class="pieni-teksti" style="margin:10px 0 0">Tiliotteen mukaan · viimeisin ${esc(pvm)}</p></div>`;
   return valitsin + paa + vuosiYhteenveto(a, V) + vuosiKategoriakortti(V.kuukaudet)
+    + (PAIKALLINEN ? vuosianalyysiKortti(V.vuosi) : "")
     + (tila && tila.vuosi && tila.vuosi.vuosi === V.vuosi ? lisa(vuosikortti(false), kuukausiTiivistelmat(tila, null, PUSKURI_TAVOITE_KK).vuosi) : "");
 }
 // Kaavio ja yhteenvetorivit; vertailu edellisen vuoden samoihin kuukausiin, jos niistä on tietoa.
@@ -2185,6 +2198,31 @@ const PT = {
   aiTallenna: "Tallenna",
   aiTallennetaan: "Tallennetaan…",
   aiTallennusVirhe: "Tallennus epäonnistui.",
+  // Clauden vuosianalyysi (Analyysi → Vuosi)
+  vaOtsikko: "Clauden vuosianalyysi",
+  vaSelitys: "Claude kommentoi vuoden kuukausilukuja: mikä oli olennaista, suurimmat muutokset, toteutuuko vuoden tavoite ja kaksi vinkkiä. Ennen lähetystä näet tarkalleen, mitä lähtee. Analyysi maksaa muutaman sentin.",
+  vaEiAvainta: `Vuosianalyysi käyttää samaa Anthropicin API-avainta kuin viikkokommentti. <a href="#asetukset">Anna avain asetuksissa</a>.`,
+  vaPyyda: "Pyydä Clauden vuosianalyysi",
+  vaUusi: "Pyydä uusi vuosianalyysi",
+  vaKootaan: "Kootaan lukuja…",
+  vaVainNama: "Claudelle lähtee vain nämä luvut",
+  vaVahvistusOhje: "Ei kauppojen nimiä, yksittäisiä ostoksia, päivämääriä, tilitietoja eikä nimiä. Mukana ovat vain täydet kuukaudet; kesken oleva kuukausi on vain vuoden arviossa.",
+  vaLaheta: "Lähetä",
+  vaLahetetaan: "Lähetetään…",
+  vaPeruuta: "Peruuta",
+  vaOffline: "Ei verkkoyhteyttä. Mitään ei lähetetty.",
+  vaAvainEiKelpaa: "Analyysiä ei saatu: avain ei kelpaa. Tarkista avain asetuksista.",
+  vaMyohemmin: "Analyysiä ei saatu: yritä myöhemmin uudelleen.",
+  vaVerkko: "Analyysiä ei saatu: Claudeen ei saatu yhteyttä. Yritä myöhemmin uudelleen.",
+  vaEpaonnistui: "Analyysiä ei saatu.",
+  vaTehty: p => "Analyysi tehty " + p + ".",
+  vaMitaLahetettiin: "Mitä lähetettiin",
+  vaKategoriat: "Menot kategorioittain",
+  vaSarakkeet: ["Kk", "Tulot", "Menot", "Tulos", "Sijoit."],
+  vaYhteensa: "Yht.",
+  vaEuroina: "Eurot pyöristettyinä.",
+  vaTavoite: x => `Säästötavoite ${x} €/kk.`,
+  vaArvio: (a, t) => `Vuoden arvio ${a} €, vuoden tavoite ${t} €.`,
 };
 let pinTila = null;            // null = selvitetään, "valinta" = ensikäynnistys, "kirjaudu" = lukittu, "ok" = auki
 let pinKiire = false, nollausAuki = false;
@@ -2544,6 +2582,25 @@ window.luokittele = async function(e){
 // maksullista pyyntöä; aiUudelleen: tallennus pyysi uutta yritystä kesken pyynnön, tehdään kun edellinen on valmis.
 let kommenttiKaynnistetty = false, aiKiire = false, aiKesken = false, aiUudelleen = false;
 const AI_AIKARAJA_MS = 60000;   // vastaamaton pyyntö keskeytetään ja kirjataan verkkovirheeksi (uusi yritys 6 h päästä)
+const ANTHROPIC_OSOITE = "https://api.anthropic.com/v1/messages";   // Nuukan ainoa ulkoinen osoite
+// Yksi Messages API -pyyntö (viikkokommentti ja vuosianalyysi): Pythonin rakentama runko sellaisenaan, avain vain
+// otsakkeessa. Palauttaa {status, vastaus} (vastaus vain, kun status 200 ja JSON luettiin); verkkovirhe tai aikaraja
+// heittää poikkeuksen.
+async function claudeHaku(f, avain, runko, aikaraja){
+  const keskeytys = new AbortController();
+  const ajastin = setTimeout(() => keskeytys.abort(), aikaraja);
+  try {
+    const r = await f(ANTHROPIC_OSOITE, {method: "POST", signal: keskeytys.signal, headers: {
+      "x-api-key": avain,
+      "anthropic-version": "2026-10-21",
+      "anthropic-beta": "server-side-fallback-2026-07-01",
+      "anthropic-dangerous-direct-browser-access": "true",
+      "content-type": "application/json"}, body: JSON.stringify(runko)});
+    let vastaus;
+    if (r.status === 200) vastaus = await r.json().catch(e => { if (keskeytys.signal.aborted) throw e; return undefined; });
+    return {status: r.status, vastaus};
+  } finally { clearTimeout(ajastin); }
+}
 // Palauttaa uuden tilannekuvan (vastaus käsiteltiin: kommentti tallessa, tai Claude kieltäytyi ja tila kertoo
 // virheen), false (yritys kirjattiin epäonnistuneeksi, syy tulee synkronoimalla) tai null (kommenttia ei tarvita tai
 // ei verkkoa).
@@ -2555,23 +2612,13 @@ async function viikkokommentti(deps){
   const p = await k("/api/tekoaly/pyynto");   // Python kirjaa yrityksen heti (keskeytynyt pyyntö ei toistu 6 h:iin)
   if (!p.ok || !p.v.tarvitaan) return null;
   const viikko = p.v.viikko;
-  const keskeytys = new AbortController();
-  const ajastin = setTimeout(() => keskeytys.abort(), aikaraja);
-  let r, vastaus;
-  try {
-    r = await f("https://api.anthropic.com/v1/messages", {method: "POST", signal: keskeytys.signal, headers: {
-      "x-api-key": p.v.avain,
-      "anthropic-version": "2026-10-21",
-      "anthropic-beta": "server-side-fallback-2026-07-01",
-      "anthropic-dangerous-direct-browser-access": "true",
-      "content-type": "application/json"}, body: JSON.stringify(p.v.runko)});
-    if (r.status === 200) vastaus = await r.json().catch(e => { if (keskeytys.signal.aborted) throw e; return undefined; });
-  } catch(e){ clearTimeout(ajastin); await k("/api/tekoaly/virhe", {viikko, virhe: "verkko"}); return false; }   // myös aikaraja
-  clearTimeout(ajastin);
-  if (r.status !== 200){ await k("/api/tekoaly/virhe", {viikko, virhe: "HTTP " + r.status}); return false; }
-  if (vastaus === undefined){ await k("/api/tekoaly/virhe", {viikko, virhe: "vastaus"}); return false; }
+  let h;
+  try { h = await claudeHaku(f, p.v.avain, p.v.runko, aikaraja); }
+  catch(e){ await k("/api/tekoaly/virhe", {viikko, virhe: "verkko"}); return false; }   // myös aikaraja
+  if (h.status !== 200){ await k("/api/tekoaly/virhe", {viikko, virhe: "HTTP " + h.status}); return false; }
+  if (h.vastaus === undefined){ await k("/api/tekoaly/virhe", {viikko, virhe: "vastaus"}); return false; }
   // Python tarkistaa kieltäytymisen ja tallentaa; kieltäytyessäkin (ok false) vastauksessa on uusi tila virheineen
-  const t = await k("/api/tekoaly/vastaus", {viikko, vastaus});
+  const t = await k("/api/tekoaly/vastaus", {viikko, vastaus: h.vastaus});
   return t.v && t.v.tila && t.v.tila.ok ? t.v.tila : false;
 }
 // Kerran käynnistyksessä onnistuneen laskennan jälkeen (ei piirrettäessä); uudelleen = asetusten tallennus.
@@ -2621,6 +2668,92 @@ window.tallennaTekoaly = function(e){
   return false;
 };
 window.poistaAvain = function(){ if (confirm(PT.aiPoistoVahvistus)) tallennaAi({paalla: false, avain: "poista"}); };
+// ----- Clauden vuosianalyysi: napin painalluksesta; luvut näytetään ja vahvistetaan ennen kuin mitään lähtee -----
+// Python kokoaa luvut ja rungon (/api/tekoaly/vuosi/pyynto, tekoaly.vuosi_lahetettavat). Vahvistettava pyyntö (avain
+// mukaan lukien) on vain muistissa: Peruuta unohtaa sen, eikä mitään lähetetä. Yksi pyyntö kerrallaan (vaKiire).
+// Tallennetut analyysit tulevat tilannekuvasta (tila.tekoaly.vuosianalyysi[vuosi] = {teksti, aika, lahetetty}).
+let vaKiire = false, vaVahvistus = null, vaViesti = null;     // vaViesti = {vuosi, teksti}
+async function pyydaVuosianalyysi(vuosi, deps){
+  const k = (deps && deps.kutsu) || kutsu, nav = (deps && deps.navigator) || navigator, pp = (deps && deps.piirra) || piirra;
+  if (vaKiire) return;
+  vaVahvistus = null;
+  if (nav.onLine === false){ vaViesti = {vuosi, teksti: PT.vaOffline}; pp(); return; }
+  vaKiire = true; vaViesti = null; pp();
+  try {
+    const p = await k("/api/tekoaly/vuosi/pyynto", {vuosi});
+    if (p.v && p.v.ok) vaVahvistus = {vuosi, tiedot: p.v.tiedot, runko: p.v.runko, avain: p.v.avain};
+    else vaViesti = {vuosi, teksti: (p.v && p.v.virhe) || PT.vaEpaonnistui};
+  } catch(e){ vaViesti = {vuosi, teksti: virheTekstiPaikallinen(e)}; }
+  finally { vaKiire = false; pp(); }
+}
+function peruutaVuosianalyysi(deps){ vaVahvistus = null; vaViesti = null; ((deps && deps.piirra) || piirra)(); }
+// Lähettää vain vahvistetun pyynnön; ilman verkkoa ei mitään (vahvistus jää, voi lähettää, kun verkko palaa).
+async function lahetaVuosianalyysi(deps){
+  const k = (deps && deps.kutsu) || kutsu, f = (deps && deps.fetch) || ((u, i) => fetch(u, i));
+  const nav = (deps && deps.navigator) || navigator, pp = (deps && deps.piirra) || piirra;
+  const aikaraja = (deps && deps.aikaraja) || AI_AIKARAJA_MS;
+  const p = vaVahvistus;
+  if (vaKiire || !p) return;
+  if (nav.onLine === false){ vaViesti = {vuosi: p.vuosi, teksti: PT.vaOffline}; pp(); return; }
+  vaKiire = true; vaViesti = null; pp();
+  try {
+    let h = null, virhe = null;
+    try { h = await claudeHaku(f, p.avain, p.runko, aikaraja); } catch(e){ virhe = "verkko"; }   // myös aikaraja
+    if (!virhe && h.status !== 200) virhe = "HTTP " + h.status;
+    else if (!virhe && h.vastaus === undefined) virhe = "vastaus";
+    vaVahvistus = null;
+    const t = virhe ? await k("/api/tekoaly/vuosi/virhe", {vuosi: p.vuosi, virhe})
+      : await k("/api/tekoaly/vuosi/vastaus", {vuosi: p.vuosi, vastaus: h.vastaus});
+    if (t.v && t.v.tila && t.v.tila.ok){ tila = t.v.tila; L.kirjoita("tila", tila); }
+    if (virhe || !(t.v && t.v.ok)) vaViesti = {vuosi: p.vuosi, teksti: vuosiSyy(virhe || "ei vastausta")};
+  } catch(e){ vaViesti = {vuosi: p.vuosi, teksti: virheTekstiPaikallinen(e)}; }
+  finally { vaVahvistus = null; vaKiire = false; pp(); }
+}
+function vuosiSyy(virhe){
+  return /^HTTP 40[13]$/.test(virhe) ? PT.vaAvainEiKelpaa : virhe === "verkko" ? PT.vaVerkko : PT.vaMyohemmin;
+}
+// Lähetettävät (tai lähetetyt) luvut luettavana taulukkona: kuukaudet ja yhteensä, kategoriat taitettuna.
+function vuosiTiedotTaulukko(t, avain){
+  if (!t || !Array.isArray(t.kuukaudet)) return "";
+  const n = x => (Number(x) || 0).toLocaleString("fi-FI");
+  const kk = m => esc(KK_NIMET[Number(String(m.kk).slice(5, 7)) - 1].replace(/kuu$/, "").replace(/^./, c => c.toUpperCase()));
+  const s = x => t.kuukaudet.reduce((a, m) => a + (Number(m[x]) || 0), 0);
+  const solut = (eka, arvot, luokka) => `<span class="vk${luokka}">${eka}</span>` + arvot.map(x => `<span class="${luokka.trim()}">${x}</span>`).join("");
+  const kentat = ["tulot", "menot", "tulos", "sijoitettu"];
+  const taulu = `<div class="vataulu">${solut(PT.vaSarakkeet[0], PT.vaSarakkeet.slice(1), " vo")}
+    ${t.kuukaudet.map(m => solut(kk(m), kentat.map(x => n(m[x])), "")).join("")}
+    ${t.kuukaudet.length > 1 ? solut(PT.vaYhteensa, kentat.map(x => n(s(x))), " vy") : ""}</div>`;
+  const kat = t.kuukaudet.map(m => `<p class="vakat">${esc(kkIso(m.kk))}</p>${Object.entries(m.kategoriat || {}).map(([k, v]) =>
+    `<div class="rivi pieni"><span>${esc(k)}</span><span>${n(v)}</span></div>`).join("")}`).join("");
+  const e = t.vuosi_ennuste;
+  return `${taulu}${taitto(avain, `<span>${PT.vaKategoriat}</span>`, kat)}
+    <p class="pieni-teksti" style="margin:8px 0 0">${PT.vaTavoite(n(t.saastotavoite))}${e ? " " + PT.vaArvio((e.arvio > 0 ? "+" : "") + n(e.arvio), n(e.tavoite)) : ""} ${PT.vaEuroina}</p>`;
+}
+function vaKappaleet(teksti){
+  return String(teksti || "").trim().split(/\n\s*\n/).map(k => `<p>${esc(k.trim()).replace(/\n/g, "<br>")}</p>`).join("");
+}
+function vuosianalyysiKortti(vuosi){
+  const ai = (tila && tila.tekoaly) || {};
+  const alku = `<div class="kortti" id="vuosianalyysi"><h2>${PT.vaOtsikko}</h2>`;
+  if (!ai.avain_annettu) return `${alku}<p class="ali" style="margin:0">${PT.vaEiAvainta}</p></div>`;
+  const viesti = vaViesti && vaViesti.vuosi === vuosi ? vaViesti.teksti
+    : ai.vuosi_virhe && ai.vuosi_virhe.vuosi === vuosi ? vuosiSyy(ai.vuosi_virhe.virhe) : "";
+  const viestiOsa = viesti ? `<p class="ali" role="status" style="margin:10px 0 0">${esc(viesti)}</p>` : "";
+  const v = vaVahvistus && vaVahvistus.vuosi === vuosi ? vaVahvistus : null;
+  if (v) return `${alku}<p style="margin:0 0 6px"><b>${PT.vaVainNama}</b></p>
+    ${vuosiTiedotTaulukko(v.tiedot, "va_vahvistus")}
+    <p class="ali" style="margin:8px 0 0">${PT.vaVahvistusOhje}</p>${viestiOsa}
+    <div class="va-napit"><button type="button" onclick="lahetaVuosianalyysi()"${vaKiire ? " disabled" : ""}>${vaKiire ? PT.vaLahetetaan : PT.vaLaheta}</button>
+      <button type="button" class="toissijainen" onclick="peruutaVuosianalyysi()"${vaKiire ? " disabled" : ""}>${PT.vaPeruuta}</button></div></div>`;
+  const va = (ai.vuosianalyysi || {})[String(vuosi)];
+  const aika = va && va.aika ? va.aika.slice(0, 10).split("-").reverse().map(Number).join(".") : "";
+  const vastaus = va ? `<div class="ilmoitus va-teksti" style="margin-top:0">${vaKappaleet(va.teksti)}</div>
+    <p class="pieni-teksti" style="margin:0 0 4px">${PT.vaTehty(esc(aika))}</p>
+    ${taitto("va_lahetetty", `<span>${PT.vaMitaLahetettiin}</span>`, vuosiTiedotTaulukko(va.lahetetty, "va_lahetetty_kat"))}`
+    : `<p class="ali" style="margin:0">${PT.vaSelitys}</p>`;
+  return `${alku}${vastaus}${viestiOsa}<div style="height:12px"></div>
+    <button type="button" onclick="pyydaVuosianalyysi(${Number(vuosi)})"${vaKiire ? " disabled" : ""}>${vaKiire ? PT.vaKootaan : va ? PT.vaUusi : PT.vaPyyda}</button></div>`;
+}
 // ---------- paikallinen tila: loppu ----------
 
 // ---------- ohjaus ----------
@@ -2681,7 +2814,7 @@ harkintakortti = turva(harkintakortti); kirjauslomake = turva(kirjauslomake);
 luokittelukortti = turva(luokittelukortti); tuontikortti = turva(tuontikortti);
 varmuuskopiokortti = turva(varmuuskopiokortti);
 vuosiOsio = turva(vuosiOsio); vuosiYhteenveto = turva(vuosiYhteenveto); vuosiKaavio = turva(vuosiKaavio);
-vuosiKategoriakortti = turva(vuosiKategoriakortti);
+vuosiKategoriakortti = turva(vuosiKategoriakortti); vuosianalyysiKortti = turva(vuosianalyysiKortti);
 kuukausiOsio = turva(kuukausiOsio); sijoituksetOsio = turva(sijoituksetOsio); sijoitusKaavio = turva(sijoitusKaavio);
 tilauksetOsio = turva(tilauksetOsio); tapahtumatOsio = turva(tapahtumatOsio); osuvuuskortti = turva(osuvuuskortti);
 let piirtoOdottaa = false;

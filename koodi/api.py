@@ -147,6 +147,53 @@ def tekoaly_asetus(paalla, avain=None, tanaan=None):
     return {"ok": True, "tila": bu.tilannekuva(tanaan)}
 
 
+# ---------------------------------------------------------------- Clauden vuosianalyysi (vain puhelimen oma tila)
+# Napin painalluksesta: pyynto antaa lähetettävät luvut, rungon ja avaimen; selain näyttää luvut ja lähettää vasta
+# käyttäjän vahvistettua. Tallennetut analyysit näkyvät tilannekuvassa (tila()["tekoaly"]["vuosianalyysi"]).
+
+def _vuosi(vuosi):
+    try:
+        v = int(vuosi)
+    except (TypeError, ValueError):
+        return None
+    return v if 2000 <= v <= 2100 else None
+
+
+def tekoaly_vuosi_pyynto(vuosi, tanaan=None):
+    import tekoaly
+    v = _vuosi(vuosi)
+    if v is None:
+        return {"ok": False, "virhe": "Vuosi puuttuu."}
+    avain = tekoaly.avain()
+    if not avain:
+        return {"ok": False, "virhe": "Anna ensin API-avain asetuksissa."}
+    a = bu.analyysi(tanaan)
+    tiedot = tekoaly.vuosi_lahetettavat(a, v, bu.lataa()["aset"].get("saastotavoite")) if a else None
+    if not tiedot:
+        return {"ok": False, "virhe": "Vuodelta ei ole vielä yhtään täyttä kuukautta tiliotteella."}
+    tekoaly.merkitse_vuosi_lahetettavaksi(v, tiedot)
+    return {"ok": True, "vuosi": v, "tiedot": tiedot, "runko": tekoaly.vuosi_pyynto_runko(tiedot), "avain": avain}
+
+
+def tekoaly_vuosi_vastaus(vuosi, vastaus, tanaan=None):
+    import tekoaly
+    v = _vuosi(vuosi)
+    if v is None or not tekoaly.lue().get("vuosi_odottaa"):
+        return {"ok": False, "virhe": "Pyyntöä ei löytynyt; pyydä analyysi uudelleen."}
+    if not tekoaly.tallenna_vuosi_vastaus(v, vastaus):
+        return {"ok": False, "virhe": "Claude ei antanut analyysiä.", "tila": bu.tilannekuva(tanaan)}
+    return {"ok": True, "tila": bu.tilannekuva(tanaan)}
+
+
+def tekoaly_vuosi_virhe(vuosi, virhe, tanaan=None):
+    import tekoaly
+    v = _vuosi(vuosi)
+    if v is None:
+        return {"ok": False, "virhe": "Vuosi puuttuu."}
+    tekoaly.vuosi_epaonnistui(v, str(virhe or "virhe"))
+    return {"ok": True, "tila": bu.tilannekuva(tanaan)}
+
+
 def luokittelu():
     d = bu.lataa()
     return {"tuntemattomat": ka.tuntemattomat(d["rivit"]), "kategoriat": ka.menokategoriat(d["meta"]),

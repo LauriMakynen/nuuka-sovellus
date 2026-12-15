@@ -9,6 +9,10 @@ viikkoa tarkemmin, tilinumeroita tai nimiä EI lähetetä. API-avain on vain lai
 Kotikone lähettää pyynnön SDK:lla (paivita). Puhelimessa (Pyodide) Python päättää, tarvitaanko kommentti, ja rakentaa
 saman pyynnön (tarvitaan → pyynto_runko); selain lähettää sen fetchillä ja antaa vastauksen takaisin (tallenna_vastaus).
 
+Clauden vuosianalyysi (vain puhelimen oma tila, vain napin painalluksesta): Claudelle lähtevät valitun vuoden täysien
+kuukausien summat (tulot, menot, tulos, sijoitettu, menot kategorioittain), säästötavoite sekä kuluvalle vuodelle vuoden
+arvio ja tavoite (vuosi_lahetettavat). Käyttäjä näkee luvut ennen lähetystä. Tallennus tekoaly.json:n "vuosianalyysi".
+
 Tämä on Nuukan ainoa verkkoyhteys internetiin, ja se on käyttäjän erikseen hyväksymä poikkeus tietosuojasääntöön.
 """
 import datetime
@@ -38,6 +42,21 @@ aina samoille viikoille, joten älä tulkitse niitä muutokseksi. Tulot tulevat 
 viikkovaihtelu on normaalia. Älä anna sijoitussuosituksia yksittäisistä kohteista. Älä keksi tietoja, joita luvuissa
 ei ole. Käytä vertailusta sanoja "keskimääräinen viikko" tai "keskimäärin"; älä käytä sanaa "keskiviikko", koska se
 tarkoittaa viikonpäivää."""
+
+
+VUOSI_JARJESTELMA = """Olet Nuuka, suomalaisen opiskelijan säästösovelluksen ystävällinen ja tarkka talousvalmentaja.
+Saat yhden vuoden täysien kuukausien luvut JSON-muodossa: tulot, menot, tulos (tulot − menot + palautukset),
+sijoitettu ja menot kategorioittain euroina, kuukauden säästötavoitteen sekä kuluvalle vuodelle vuoden arvion ja
+tavoitteen (vuosi_ennuste; arvio sisältää myös kesken olevan ja tulevat kuukaudet). Kirjoita vuosianalyysi suomeksi,
+enintään 200 sanaa, lyhyinä kappaleina ilman otsikoita:
+- mikä vuodessa oli olennaista (käytä lukuja, pyöristä euroihin)
+- kolme suurinta muutosta kuukausien tai kategorioiden välillä
+- onko vuoden tavoite saavutettavissa (jos vuosi_ennuste puuttuu, vuosi on päättynyt: vertaa tulosta säästötavoitteeseen)
+- kaksi konkreettista, lukuihin perustuvaa vinkkiä
+Sijoitukset eivät ole kulutusta. Älä anna sijoitussuosituksia yksittäisistä kohteista. Älä keksi tietoja, joita
+luvuissa ei ole. Vertailuista käytä sanaa "keskimäärin"; älä käytä sanaa "keskiviikko", koska se tarkoittaa
+viikonpäivää."""
+VUOSI_AVAIMET = ("vuosianalyysi", "vuosi_odottaa", "vuosi_virhe")   # viikkokommentin tallennus säilyttää nämä
 
 
 def lue_asetus():
@@ -163,7 +182,9 @@ def merkitse_epaonnistui(viikko, virhe):
 
 
 def _tallenna_kommentti(viikko, teksti, tiedot):
-    _tallenna(dict(viikko=viikko, teksti=teksti, luotu=datetime.datetime.now().isoformat(timespec="minutes"),
+    vanha = lue()
+    _tallenna(dict({k: vanha[k] for k in VUOSI_AVAIMET if k in vanha},
+                   viikko=viikko, teksti=teksti, luotu=datetime.datetime.now().isoformat(timespec="minutes"),
                    malli=MALLI, lahetetty=tiedot))
 
 
@@ -237,6 +258,91 @@ def tilannekuvaan():
     """Puhelimelle: kommentti, onko tekoäly päällä (kytketty = asetus, paalla = asetus ja avain), onko avain
     annettu ja viimeisimmän yrityksen virhe. Avainta ei koskaan laiteta tilannekuvaan."""
     x = lue()
+    vuodet = x.get("vuosianalyysi") if isinstance(x.get("vuosianalyysi"), dict) else {}
     return dict(paalla=kaytossa(), kytketty=lue_asetus() in PAALLE, avain_annettu=bool(avain()),
                 viikko=x.get("viikko"), teksti=x.get("teksti"), luotu=x.get("luotu"), lahetetty=x.get("lahetetty"),
-                virhe=x.get("virhe"), yritetty_viikko=x.get("yritetty_viikko"))
+                virhe=x.get("virhe"), yritetty_viikko=x.get("yritetty_viikko"),
+                vuosianalyysi={v: {k: a.get(k) for k in ("teksti", "aika", "lahetetty")} for v, a in vuodet.items()
+                               if isinstance(a, dict)},
+                vuosi_virhe=x.get("vuosi_virhe"))
+
+
+# ---------------------------------------------------------------- Clauden vuosianalyysi (puhelin, napin painalluksesta)
+# Python rakentaa pyynnön ja tallentaa vastauksen; selain näyttää luvut, ja vasta käyttäjän vahvistuksen jälkeen lähettää
+# pyynnön (kuten viikkokommentti). Viikkokommentin kytkin ei vaikuta: napin painallus on oma suostumuksensa.
+
+def vuosi_lahetettavat(analyysi, vuosi, saastotavoite):
+    """Täsmälleen se, mikä vuosianalyysiin lähetetään: valitun vuoden TÄYDET kuukaudet (kesken oleva ja ennustetut eivät
+    ole toteutuneina mukana) summina, menot kategorioittain, säästötavoite sekä kuluvalle vuodelle vuoden arvio ja
+    tavoite. Eurot kokonaislukuina, kuukausi tarkimpana aikana. Ei kauppoja, tapahtumia, päiviä, tilitietoja eikä nimiä.
+    None, jos vuodelta ei ole täysiä kuukausia."""
+    e = lambda x: int(round(float(x or 0)))  # noqa: E731
+    try:
+        vuosi = int(vuosi)
+    except (TypeError, ValueError):
+        return None
+    kuukaudet = []
+    for m in (analyysi or {}).get("kuukaudet") or []:
+        if str(m.get("kk", ""))[:4] != str(vuosi) or not m.get("valmis"):
+            continue
+        kategoriat = {}
+        for k in m.get("kategoriat") or []:
+            if e(k[1]):
+                kategoriat[str(k[0])] = e(k[1])
+        kuukaudet.append(dict(kk=str(m["kk"])[:7], tulot=e(m.get("tulot")), menot=e(m.get("menot")),
+                              tulos=e(m.get("tulos")), sijoitettu=e(m.get("sijoitettu")), kategoriat=kategoriat))
+    if not kuukaudet:
+        return None
+    ve = (analyysi or {}).get("vuosi_ennuste")
+    ennuste = dict(arvio=e(ve.get("arvio")), tavoite=e(ve.get("tavoite"))) if isinstance(ve, dict) and ve.get("vuosi") == vuosi else None
+    return dict(vuosi=vuosi, saastotavoite=e(saastotavoite), kuukaudet=kuukaudet, vuosi_ennuste=ennuste)
+
+
+def vuosi_pyynto_runko(tiedot):
+    """Vuosianalyysin Messages API -runko: sama malli, effort ja varamalli kuin viikkokommentissa, oma kehote."""
+    return dict(
+        model=MALLI,
+        max_tokens=6000,
+        fallbacks="default",
+        output_config={"effort": "low"},
+        system=VUOSI_JARJESTELMA,
+        messages=[{"role": "user", "content": json.dumps(tiedot, ensure_ascii=False)}],
+    )
+
+
+def merkitse_vuosi_lahetettavaksi(vuosi, tiedot):
+    """Pyyntö annettiin selaimelle (käyttäjä näkee luvut ja päättää, lähetetäänkö). Vastauksen "lahetetty" = nämä."""
+    x = dict(lue(), vuosi_odottaa={"vuosi": int(vuosi), "tiedot": tiedot})
+    x.pop("vuosi_virhe", None)
+    _tallenna(x)
+
+
+def vuosi_epaonnistui(vuosi, virhe):
+    """Epäonnistunut vuosianalyysi: vanha analyysi säilyy, virhe näytetään kortissa."""
+    x = dict(lue(), vuosi_virhe={"vuosi": int(vuosi), "virhe": str(virhe)[:40]})
+    x.pop("vuosi_odottaa", None)
+    _tallenna(x)
+
+
+def tallenna_vuosi_vastaus(vuosi, vastaus_json):
+    """Selaimen raaka API-vastaus. True, jos analyysi tallennettiin (korvaa saman vuoden vanhan). Ei odottavaa pyyntöä
+    tälle vuodelle -> False (ei kirjata mitään); kieltäytyminen tai tyhjä vastaus -> virhe, vanha analyysi säilyy."""
+    x = lue()
+    o = x.get("vuosi_odottaa")
+    if not (isinstance(o, dict) and o.get("vuosi") == int(vuosi) and isinstance(o.get("tiedot"), dict)):
+        return False
+    teksti = None
+    if isinstance(vastaus_json, dict) and isinstance(vastaus_json.get("content"), list):
+        teksti = _teksti(vastaus_json.get("stop_reason"),
+                         [(b.get("type"), b.get("text")) for b in vastaus_json["content"] if isinstance(b, dict)])
+    if not teksti:
+        vuosi_epaonnistui(vuosi, "ei vastausta")
+        return False
+    vuodet = dict(x.get("vuosianalyysi") or {})
+    vuodet[str(int(vuosi))] = dict(teksti=teksti, aika=datetime.datetime.now().isoformat(timespec="minutes"),
+                                   malli=MALLI, lahetetty=o["tiedot"])
+    x = dict(x, vuosianalyysi=vuodet)
+    x.pop("vuosi_odottaa", None)
+    x.pop("vuosi_virhe", None)
+    _tallenna(x)
+    return True
