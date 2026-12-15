@@ -213,21 +213,26 @@ def lompakko(nostot, kateisostot, alku):
 
 def luottotili(rivit, pika):
     """Luottokortti: kirjaukset maksutavalla Luotto lasketaan menoksi ostopäivänä, ja laskun maksu käyttötililtä
-    (r["luottolasku"]) kuittaa ne. Tapahtumat aikajärjestyksessä (saman päivän lasku ennen ostoja): velka kasvaa
-    ostoista; laskun ylittävä osa on kirjaamattomia ostoja, jotka lasketaan menoksi laskun päivänä.
-    Palauttaa jaljella (maksamaton velka) ja kirjaamatta [{pvm, summa}]."""
-    tap = sorted([(r["date"], 0, -r["amt"]) for r in rivit if r.get("luottolasku")]
-                 + [(k["pvm"], 1, k["summa"]) for k in pika if k.get("luotto")])
-    velka, kirjaamatta = 0.0, []
-    for pvm, laji, summa in tap:
-        if laji == 0:
-            yli = summa - velka
-            velka = max(0.0, velka - summa)
-            if yli > 0.005:
-                kirjaamatta.append(dict(pvm=pvm, summa=round(yli, 2)))
-        else:
-            velka += summa
-    return dict(jaljella=round(velka, 2), kirjaamatta=kirjaamatta)
+    (r["luottolasku"]) kuittaa ne. Laskutuskausi on kalenterikuukausi: kuussa M maksettu lasku kattaa vain ennen
+    kuuta M tehdyt ostot (vanhimmat ensin); saman kuun ostot odottavat seuraavaa laskua. Laskun ylittävä osa on
+    kirjaamattomia ostoja, jotka lasketaan menoksi laskun päivänä. Palauttaa jaljella (maksamaton velka) ja
+    kirjaamatta [{pvm, summa}]."""
+    laskut = sorted((r["date"], -r["amt"]) for r in rivit if r.get("luottolasku"))
+    avoimet = sorted([k["pvm"], k["summa"]] for k in pika if k.get("luotto"))   # [ostopäivä, maksamatta]
+    kirjaamatta = []
+    for pvm, summa in laskut:
+        kauden_loppu = pvm.replace(day=1)
+        jaljella = summa
+        for o in avoimet:
+            if o[0] >= kauden_loppu or jaljella <= 0.005:
+                break
+            maksu = min(o[1], jaljella)
+            o[1] -= maksu
+            jaljella -= maksu
+        avoimet = [o for o in avoimet if o[1] > 0.005]
+        if jaljella > 0.005:
+            kirjaamatta.append(dict(pvm=pvm, summa=round(jaljella, 2)))
+    return dict(jaljella=round(sum(o[1] for o in avoimet), 2), kirjaamatta=kirjaamatta)
 
 
 LUOTTO_KIRJAAMATTA = "Luottokortti, kirjaamatta"

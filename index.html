@@ -631,7 +631,7 @@ function varmuuskopioMuistutus(t, tanaan){
 // ---------- synkronointi kotikoneen kanssa ----------
 // Kotinäytön sovellus pysyy iPhonen muistissa päiviä, jolloin sivua ei ladata uudelleen eikä uusi versio tule perille.
 // Kotikone kertoo oman versionsa tilannekuvassa (tila.versio); jos se on uudempi kuin tämä sivu, sivu ladataan kerran.
-const SOVELLUSVERSIO = 45;
+const SOVELLUSVERSIO = 46;
 function tarkistaVersio(){
   if (!tila || !tila.versio || tila.versio <= SOVELLUSVERSIO || kirjoittaa()) return;
   let yritetty = null; try { yritetty = sessionStorage.getItem("ladattuVersio"); } catch(e){}
@@ -2127,7 +2127,7 @@ function luottoAsetukset(a){
   const nyt = arvoNyt("luottokortin_lasku") || "", ehd = (a.luotto_ehdotukset || []).filter(x => x.toLowerCase() !== nyt.toLowerCase());
   return `<div class="kortti"><h2>Luottokortti</h2>
     <p class="ali" style="margin-top:0">Kirjaa luottokorttiostot maksutavalla Luotto, niin ne näkyvät budjetissa ostopäivänä. Kun lasku maksetaan
-      tililtä, Nuuka ei laske sitä uudelleen; kirjaamatta jääneet ostot lasketaan menoksi laskun päivänä.</p>
+      tililtä, Nuuka ei laske sitä uudelleen. Lasku kattaa edellisten kuukausien ostot; kirjaamatta jääneet lasketaan menoksi laskun päivänä.</p>
     <form onsubmit="return tallennaLuotto(event)" autocomplete="off">
       <label class="ali" for="as_luotto" style="display:block;margin-top:10px">Miltä laskun maksu näyttää tiliotteella${odottavaArvo("asetus", "luottokortin_lasku") ? " · odottaa" : ""}</label>
       <input id="as_luotto" class="pieni" type="text" maxlength="40" value="${esc(nyt)}" placeholder="esim. VISA tai luottokortti">
