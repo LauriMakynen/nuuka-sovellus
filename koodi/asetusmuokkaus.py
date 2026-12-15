@@ -28,6 +28,8 @@ ASETUKSET = {
     "opintolaina": (0, 100000000, True),
     "opintolainan_korko": (0, 30, True),
 }
+TEKSTIASETUKSET = {"luottokortin_lasku": 40}   # tekstiasetukset: enimmäispituus; tyhjä = pois päältä
+LUOTTO_SANAT = ("LUOTTO", "VISA", "CREDIT", "MASTERCARD", "AMERICAN EXPRESS")   # laskun maksun ehdotukset
 TIEDOSTOT = {   # tyyppi: (tiedosto, sarakkeet; ensimmäinen sarake on avain)
     "asetus": ("asetukset.csv", ["asetus", "arvo"]),
     "raja": ("rajat.csv", ["kategoria", "raja", "huomio"]),
@@ -109,6 +111,8 @@ def _pvm_kk(x):
 
 def kentat(tyyppi, avain, arvo):
     """Puhelimen lähettämä arvo tarkistettuna tiedoston kentiksi, None = poisto. ValueError, jos virheellinen."""
+    if tyyppi == "asetus" and avain in TEKSTIASETUKSET:
+        return {"arvo": _siisti(arvo, TEKSTIASETUKSET[avain])}
     if tyyppi == "asetus":
         mn, mx, tyhja = ASETUKSET[avain]
         if arvo in (None, ""):
@@ -175,7 +179,7 @@ def kasittele(muutokset):
         kasitelty.append(str(m["id"])[:40])
         tyyppi, avain = m.get("tyyppi"), _siisti(m.get("avain"))
         muutettu = _siisti(m.get("muutettu"), 30)
-        if tyyppi not in TIEDOSTOT or not avain or not muutettu or (tyyppi == "asetus" and avain not in ASETUKSET):
+        if tyyppi not in TIEDOSTOT or not avain or not muutettu or (tyyppi == "asetus" and avain not in ASETUKSET and avain not in TEKSTIASETUKSET):
             continue
         try:
             uudet = kentat(tyyppi, avain, m.get("arvo"))
@@ -228,6 +232,22 @@ def _raaka(nimi):
     return ka.lue_asetus(nimi) if os.path.exists(os.path.join(ka.KANSIO, nimi)) else []
 
 
+def luotto_ehdotukset(rivit, tanaan, paivia=180, n=5):
+    """Luottokortin laskun maksun ehdotukset: menojen saajat, joiden teksti mainitsee luoton tai korttimerkin,
+    yleisimmät ensin."""
+    raja = tanaan - datetime.timedelta(days=paivia)
+    lkm = {}
+    for r in rivit:
+        if r["amt"] >= 0 or r["date"] < raja:
+            continue
+        teksti = " | ".join([r["payer"], r["lji"], r["msg"], r["payee"]]).upper()
+        if any(s in teksti for s in LUOTTO_SANAT):
+            nimi = (r["payee"] or r["msg"]).strip()[:40]
+            if nimi:
+                lkm[nimi] = lkm.get(nimi, 0) + 1
+    return [k for k, _ in sorted(lkm.items(), key=lambda kv: (-kv[1], kv[0]))][:n]
+
+
 def asetustiedot(rivit, meta, aset, tilconf, tanaan):
     """Puhelimen Asetukset-näkymän tiedot: nykyiset arvot ja muokattavat listat."""
     kiinteat = set(aset["kiinteat"])
@@ -242,7 +262,8 @@ def asetustiedot(rivit, meta, aset, tilconf, tanaan):
             x["tila"] = c.get("tila", "")
             x["peruttu_pvm"] = c["pvm"].isoformat() if c.get("pvm") else ""
     return dict(
-        arvot={k: aset.get(k) for k in ASETUKSET},
+        arvot={**{k: aset.get(k) for k in ASETUKSET}, **{k: aset.get(k) or "" for k in TEKSTIASETUKSET}},
+        luotto_ehdotukset=luotto_ehdotukset(rivit, tanaan),
         tuntipalkka=aset.get("tuntipalkka"), veroprosentti=aset.get("veroprosentti", 0.0),
         rajakategoriat=[k for k, m in meta.items() if m.get("tyyppi") == "Meno" and k not in kiinteat
                         and m.get("ryhma") != "Kertaluonteinen"],

@@ -128,6 +128,7 @@ TILAUSKATEGORIA = "Tilaukset ja sovellukset"
 # (niitä ei eritellä); oikeat tulot (palkka, tuki) tunnistetaan kategoriat.csv:n Tulo-riveistä.
 PALAUTUS_MUUT = "Palautukset ja hyvitykset"
 KATEINEN = "Käteinen"                    # käteisnostot: raha siirtyy lompakkoon (ks. budjetti.lompakko)
+LUOTTOKORTTI = "Luottokortti"            # luottokortin laskun maksu (asetus luottokortin_lasku, ks. budjetti.luottotili)
 KATEISNOSTO_SANAT = ("NOSTO",)           # tapahtumalajissa (esim. KÄTEISNOSTO, AUTOMAATTINOSTO)
 TUNTEMATTOMAT = ("Muut", "Muut tulot")   # tarkistettavat; plussat (PALAUTUS_MUUT) eivät vaadi erittelyä
 
@@ -186,7 +187,7 @@ def lue_asetukset():
              tuntipalkka=None, veroprosentti=0.0, tunnit_kuussa=None, tuntipalkka_maksaja="",
              ennuste_kuukaudet=None, sijoitustuotto=6.0, sijoitusten_arvo=None,
              tiliotteiden_tuonti="~/Downloads", tekoaly="pois", vuosimenot_budjettiin=True, vuosimenot_alku="",
-             opintolaina=None, opintolainan_korko=None)
+             opintolaina=None, opintolainan_korko=None, luottokortin_lasku="")
     if os.path.exists(os.path.join(KANSIO, "asetukset.csv")):
         for r in lue_asetus("asetukset.csv"):
             k, v = r.get("asetus", "").lower(), r.get("arvo", "")
@@ -213,6 +214,8 @@ def _aseta_asetus_arvo(a, k, v):
         a[k] = v.strip().lower() not in ("ei", "pois", "0", "false")
     elif k == "vuosimenot_alku":
         a[k] = v.strip() if len(v.strip()) == 7 and v.strip()[4] == "-" else ""
+    elif k == "luottokortin_lasku":
+        a[k] = v.strip().replace(";", ",")[:40]
     elif k == "tiliotteiden_tuonti":
         a[k] = v.strip() or "~/Downloads"
     elif k == "ennuste_kuukaudet":
@@ -1500,7 +1503,12 @@ def lue_tiliotteet():
 
 # ---------------------------------------------------------------- luokittelu
 
-def luokittele(rivit, saannot, meta, poikkeukset, kauppiaat):
+def luokittele(rivit, saannot, meta, poikkeukset, kauppiaat, luotto_sana=None):
+    """Tyyppi ja kategoria jokaiselle riville. Luottokortin laskun maksu (asetus luottokortin_lasku; None = luetaan
+    asetuksista) saa kategorian LUOTTOKORTTI ja merkin r["luottolasku"], ellei poikkeus siirrä sitä muualle."""
+    if luotto_sana is None:
+        luotto_sana = lue_asetukset().get("luottokortin_lasku") or ""
+    luotto_sana = luotto_sana.strip().upper()
     for r in rivit:
         sisaan = r["amt"] > 0
         if sisaan:
@@ -1522,6 +1530,9 @@ def luokittele(rivit, saannot, meta, poikkeukset, kauppiaat):
         if r["kateinen"] and tyyppi == "Meno" and kat == "Muut":
             kat = KATEINEN
         koko = " | ".join([r["payer"], r["lji"], r["msg"], r["payee"]]).upper()
+        if luotto_sana and not sisaan and luotto_sana in koko:
+            tyyppi, kat = "Meno", LUOTTOKORTTI
+            r["kateinen"] = False
         for p in poikkeukset:
             if p["kk"] and p["kk"] != r["kk"]:
                 continue
@@ -1539,6 +1550,7 @@ def luokittele(rivit, saannot, meta, poikkeukset, kauppiaat):
                 r["tunniste"] = p["tunniste"]
         r["type"], r["cat"] = tyyppi, kat
         r["kateinen"] = r["kateinen"] and tyyppi == "Meno"
+        r["luottolasku"] = bool(luotto_sana) and not sisaan and tyyppi == "Meno" and kat == LUOTTOKORTTI
         if kat not in meta:
             meta[kat] = dict(tyyppi=tyyppi, ryhma="Toistuva", tiivistelma=kat)
         # kauppiaan nimi

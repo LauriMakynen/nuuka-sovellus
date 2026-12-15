@@ -324,7 +324,7 @@ let poistot = L.lue("poistot", []);      // kotikoneella olevien kirjausten pois
 let viimeSynk = L.lue("synk", null);
 let tarvitaanKirjautuminen = false, synkKaynnissa = false, viesti = null;
 let perilleViesti = null;     // näytetään näkymänvaihdon jälkeen (hashchange tyhjentää tavallisen viestin)
-let valittuKat = null, valittuPaiva = 0, valittuKateinen = false, valittuVk = null;
+let valittuKat = null, valittuPaiva = 0, valittuKateinen = false, valittuLuotto = false, valittuVk = null;
 let liukuArvo = null;
 let asetusJono = L.lue("asetusJono", []); // asetusmuutokset, joita ei vielä siirretty kotikoneelle
 let harkJono = L.lue("harkJono", []);      // harkintalistan muutokset, joita ei vielä siirretty kotikoneelle
@@ -453,8 +453,8 @@ function isoLuku(x){
   return s === 0 ? "0" : eur(s, s < 10 ? 2 : 0).replace(/ €$/, "");
 }
 // kirjauksen ilmoitus: 1. rivi mitä kirjattiin, 2. rivi vain lisätiedot (työtunnit, rajahuomio); kortin lukuja ei toisteta
-function palauteTeksti(summa, katNimi, kateinen, lisat){
-  return {rivi1: `Kirjattu ${eur(summa,2)} · ${katNimi}${kateinen ? " · käteinen" : ""}`, rivi2: (lisat || []).filter(Boolean).join(" ")};
+function palauteTeksti(summa, katNimi, tapa, lisat){   // tapa: true = käteinen, tai teksti ("luotto")
+  return {rivi1: `Kirjattu ${eur(summa,2)} · ${katNimi}${tapa === true ? " · käteinen" : tapa ? " · " + tapa : ""}`, rivi2: (lisat || []).filter(Boolean).join(" ")};
 }
 // ison luvun todellinen muutos kirjauksen jälkeen (näkyvinä, pyöristettyinä arvoina). null, jos tarina vaihtui
 // (eri otsikko: luvut eivät ole vertailukelpoisia) tai näkyvä luku ei muuttunut (esim. eilinen kirjaus kokonaisluvuissa,
@@ -574,7 +574,7 @@ function varmuuskopioMuistutus(t, tanaan){
 // ---------- synkronointi kotikoneen kanssa ----------
 // Kotinäytön sovellus pysyy iPhonen muistissa päiviä, jolloin sivua ei ladata uudelleen eikä uusi versio tule perille.
 // Kotikone kertoo oman versionsa tilannekuvassa (tila.versio); jos se on uudempi kuin tämä sivu, sivu ladataan kerran.
-const SOVELLUSVERSIO = 40;
+const SOVELLUSVERSIO = 41;
 function tarkistaVersio(){
   if (!tila || !tila.versio || tila.versio <= SOVELLUSVERSIO || kirjoittaa()) return;
   let yritetty = null; try { yritetty = sessionStorage.getItem("ladattuVersio"); } catch(e){}
@@ -642,10 +642,11 @@ async function kirjaudu(pin){
 }
 
 // ---------- kirjaukset ----------
-function lisaaKirjaus(summa, kat, selite, paivaSiirto, kateinen){
+function lisaaKirjaus(summa, kat, selite, paivaSiirto, kateinen, luotto){
   const nyt = new Date(); const pvm = pvmStr(lisaaPv(nyt, -paivaSiirto));
   jono.push({id: uusiId(), pvm, aika: String(nyt.getHours()).padStart(2,"0")+":"+String(nyt.getMinutes()).padStart(2,"0"),
-             summa: Math.round(summa*100)/100, kategoria: kat, selite: selite.slice(0,60), kateinen: !!kateinen});
+             summa: Math.round(summa*100)/100, kategoria: kat, selite: selite.slice(0,60), kateinen: !!kateinen,
+             luotto: !!luotto && !kateinen});
   L.kirjoita("jono", jono);
   return jono[jono.length - 1].id;
 }
@@ -703,6 +704,12 @@ function arvaaKategoria(kauppias, pika, pankki){
     const [ly, pi] = b.length <= n.length ? [b, n] : [n, b]; return ly === pi || (ly.length >= 4 && pi.includes(ly)); });
   return p ? p.kat : null;
 }
+function maksutapa(){ return valittuKateinen ? "kateinen" : valittuLuotto && tila.luotto ? "luotto" : "kortti"; }
+// maksamaton luottokorttivelka: viimeisin laskettu + jonossa odottavat luottokirjaukset
+function luottoJaljella(){
+  if (!tila.luotto) return 0;
+  return Math.round(((tila.luotto.jaljella || 0) + jono.filter(k => k.luotto).reduce((a, k) => a + k.summa, 0)) * 100) / 100;
+}
 let liitettyAvain = null;
 // Täyttää Kirjaa-lomakkeen; ei piirrä onnistuessa (piirto tyhjentäisi kentät). Palauttaa true, jos täytettiin.
 function taytaMaksu(teksti){
@@ -718,9 +725,10 @@ function taytaMaksu(teksti){
   const arvaus = arvaaKategoria(m.kauppias, pika, tila.pankki);
   if (arvaus && tila.kategoriat.some(x => x[0] === arvaus)) valittuKat = arvaus;
   valittuPaiva = m.siirto; valittuKateinen = false;
+  valittuLuotto = !!tila.luotto && /credit|luotto/i.test(String(teksti));   // pikakomennon teksti kertoo kortin
   document.querySelectorAll(".chipit button").forEach(b => b.classList.toggle("valittu", b.dataset.k === valittuKat));
   document.querySelectorAll(".paiva.pv button").forEach((b, j) => b.classList.toggle("valittu", j === valittuPaiva));
-  document.querySelectorAll(".paiva.maksu button").forEach((b, j) => b.classList.toggle("valittu", j === 0));
+  document.querySelectorAll(".paiva.maksu button").forEach(b => b.classList.toggle("valittu", b.dataset.tapa === (valittuLuotto ? "luotto" : "kortti")));
   const v = document.getElementById("rajavihje"); if (v) v.innerHTML = rajavihje(valittuKat);
   liitettyAvain = m.avain; viesti = null;
   if (s.focus) s.focus();             // taustapiirto odottaa, kun kenttä on aktiivinen
@@ -825,8 +833,10 @@ function kirjauslomake(){
     <div id="rajavihje" class="ali" aria-live="polite">${rajavihje(valittuKat)}</div>
     <input id="selite" class="pieni" type="text" placeholder="Selite (vapaaehtoinen)" maxlength="60">
     <div class="paiva pv">${["Tänään","Eilen","Toissap."].map((t,i) => `<button type="button" class="${i===valittuPaiva?"valittu":""}" onclick="valitsePaiva(${i})">${t}</button>`).join("")}</div>
-    <div class="paiva maksu">${(() => { const lom = laske().lompakko; return [["Kortti", false], ["Käteinen" + (lom > 0.5 ? " · " + eur(lom) : ""), true]]
-      .map(([n, k]) => `<button type="button" class="${k===valittuKateinen?"valittu":""}" onclick="valitseMaksu(${k})">${n}</button>`).join(""); })()}</div>
+    <div class="paiva maksu">${(() => { const lom = laske().lompakko, nyt = maksutapa();
+      return [["Kortti", "kortti"], ["Käteinen" + (lom > 0.5 ? " · " + eur(lom) : ""), "kateinen"]]
+        .concat(tila.luotto ? [["Luotto" + (luottoJaljella() > 0.5 ? " · " + eur(luottoJaljella()) : ""), "luotto"]] : [])
+        .map(([n, t]) => `<button type="button" class="${t===nyt?"valittu":""}" data-tapa="${t}" onclick="valitseMaksu('${t}')">${n}</button>`).join(""); })()}</div>
     <div style="height:12px"></div><button type="submit">Kirjaa ostos</button></form>`;
 }
 // Tänään-kortin luvut. Toipumistila: kun säästötavoite ei enää täyty, luvut näytetään uutta tavoitetta (kuun
@@ -901,7 +911,7 @@ function nakymaKirjaa(){
   <div class="kortti">${kirjauslomake()}</div>
   ${harkintakortti()}
   <div class="kortti"><h2>Viimeisimmät pikakirjaukset</h2>
-  ${omat.length ? omat.map(k => `<div class="rivi"><span>${pvmTeksti(k.pvm)} ${esc(k.selite || lyhyt(k.kat))}<br><span class="pieni-teksti">${esc(lyhyt(k.kat))} · ${k.kateinen ? "käteinen" : k.tilaT}</span></span>
+  ${omat.length ? omat.map(k => `<div class="rivi"><span>${pvmTeksti(k.pvm)} ${esc(k.selite || lyhyt(k.kat))}<br><span class="pieni-teksti">${esc(lyhyt(k.kat))} · ${k.kateinen ? "käteinen" : k.luotto ? "luotto" : k.tilaT}</span></span>
     <span class="oikea">${eur(k.summa,2)}${k.voiPoistaa ? `<button class="poista" onclick="if(confirm('Poistetaanko kirjaus?'))poistaKirjaus('${esc(k.id)}')">Poista</button>` : ""}</span></div>`).join("")
     : `<p class="ali">Ei vielä kirjauksia. Kirjaa ostos heti maksamisen jälkeen.</p>`}
   </div>
@@ -1519,6 +1529,28 @@ function lista(perus, tyyppi, avainKentta){
 }
 const ASETUSKENTAT = [["saastotavoite","Säästötavoite","€/kk"],["varaus","Varaus kertaluonteisiin menoihin","€/kk"],
   ["tunnit_kuussa","Työtunnit tässä kuussa","h"],["tulot_kuussa","Tulot tässä kuussa (tyhjä = automaattinen)","€"]];
+// Luottokortti: laskun maksun tunnistesana (tyhjä = ei luottokorttia). Ehdotukset tiliotteelta napautettavina.
+function luottoAsetukset(a){
+  const nyt = arvoNyt("luottokortin_lasku") || "", ehd = (a.luotto_ehdotukset || []).filter(x => x.toLowerCase() !== nyt.toLowerCase());
+  return `<div class="kortti"><h2>Luottokortti</h2>
+    <p class="ali" style="margin-top:0">Kirjaa luottokorttiostot maksutavalla Luotto, niin ne näkyvät budjetissa ostopäivänä. Kun lasku maksetaan
+      tililtä, Nuuka ei laske sitä uudelleen; kirjaamatta jääneet ostot lasketaan menoksi laskun päivänä.</p>
+    <form onsubmit="return tallennaLuotto(event)" autocomplete="off">
+      <label class="ali" for="as_luotto" style="display:block;margin-top:10px">Miltä laskun maksu näyttää tiliotteella${odottavaArvo("asetus", "luottokortin_lasku") ? " · odottaa" : ""}</label>
+      <input id="as_luotto" class="pieni" type="text" maxlength="40" value="${esc(nyt)}" placeholder="esim. VISA tai luottokortti">
+      ${ehd.length ? `<div class="chipit" style="margin-top:10px">${ehd.map(x => `<button type="button" data-v="${esc(x)}" onclick="document.getElementById('as_luotto').value=this.dataset.v">${esc(x)}</button>`).join("")}</div>` : ""}
+      <div style="height:12px"></div><button type="submit">${nyt ? "Tallenna" : "Ota luottokortti käyttöön"}</button></form>
+    ${nyt ? `<button class="linkkinappi" onclick="tallennaLuotto(null)">Poista luottokortti käytöstä</button>` : ""}</div>`;
+}
+window.tallennaLuotto = function(e){
+  if (e) e.preventDefault();
+  const v = e ? document.getElementById("as_luotto").value.trim().replace(/;/g, ",").slice(0, 40) : "";
+  if (e && !v) { viesti = "Kirjoita sana, joka on laskun maksun rivillä (esim. VISA)."; piirra(); return false; }
+  if (v === (arvoNyt("luottokortin_lasku") || "")) { viesti = "Ei muutoksia."; piirra(); return false; }
+  asetusMuutos("asetus", "luottokortin_lasku", v);
+  viesti = v ? "Luottokortti tallennettu. Kirjaa ostot maksutavalla Luotto." : "Luottokortti poistettu käytöstä.";
+  piirra(); synkronoi(false); return false;
+};
 window.tallennaPerus = function(e){
   e.preventDefault(); let n = 0, virhe = null;
   for (const [k] of ASETUSKENTAT){
@@ -1653,6 +1685,7 @@ function nakymaAsetukset(){
       <label class="ali" for="as_korko" style="display:block;margin-top:10px">Opintolainan korko %/v (tyhjä = ei näytetä)</label>
       <input id="as_korko" class="pieni" type="text" inputmode="decimal" value="${String(arvoNyt("opintolainan_korko") ?? "").replace(".", ",")}">
       <div style="height:12px"></div><button type="submit">Tallenna</button></form></div>
+  ${luottoAsetukset(a)}
   ${PAIKALLINEN ? tekoalyAsetukset() : ""}
   <p class="ali">${PAIKALLINEN ? PT.asetuksetAlaosa : `Asetukset tallentuvat kotikoneen tiedostoihin (asetukset.csv, rajat.csv, tavoitteet.csv, vuosimenot.csv, tilaukset.csv).
     Kategorioiden hakusanat ja kiinteät menot muutetaan kotikoneella.`}</p>
@@ -2148,7 +2181,8 @@ window.valitseKat = function(k){ valittuKat = k; document.querySelectorAll(".chi
   const v = document.getElementById("rajavihje"); if (v) v.innerHTML = rajavihje(k); };
 window.valitsePaiva = function(i){ valittuPaiva = i; document.querySelectorAll(".paiva.pv button").forEach((b,j) => b.classList.toggle("valittu", j === i)); };
 window.valitseVk = function(i){ valittuVk = i; piirra(); };
-window.valitseMaksu = function(k){ valittuKateinen = k; document.querySelectorAll(".paiva.maksu button").forEach((b,j) => b.classList.toggle("valittu", (j === 1) === k)); };
+window.valitseMaksu = function(t){ valittuKateinen = t === "kateinen"; valittuLuotto = t === "luotto";
+  document.querySelectorAll(".paiva.maksu button").forEach(b => b.classList.toggle("valittu", b.dataset.tapa === t)); };
 window.tallenna = function(ev){
   ev.preventDefault();
   const raaka = document.getElementById("summa").value.replace(/[€\s ]/g,"").replace(",",".").replace("−","-");
@@ -2157,11 +2191,11 @@ window.tallenna = function(ev){
   // ostos tallennetaan aina: ilmoituksen laskut (tarina ennen ja jälkeen, raja) saavat epäonnistua
   let alku = null, loppu = null, rx = null;
   try { alku = tanaanTarina(laske()); } catch(e){ console.error(e); }
-  const id = lisaaKirjaus(summa, valittuKat, document.getElementById("selite").value.trim(), valittuPaiva, valittuKateinen);
+  const id = lisaaKirjaus(summa, valittuKat, document.getElementById("selite").value.trim(), valittuPaiva, valittuKateinen, valittuLuotto);
   try { muistaLiitetty(id); } catch(e){ console.error(e); }
-  const kateisella = valittuKateinen; valittuPaiva = 0; valittuKateinen = false;
+  const kateisella = valittuKateinen, luotolla = valittuLuotto; valittuPaiva = 0; valittuKateinen = false; valittuLuotto = false;
   try { const t = laske(); loppu = tanaanTarina(t); rx = rajat(t).find(y => y.kategoria === valittuKat); } catch(e){ console.error(e); }
-  const {rivi1, rivi2} = palauteTeksti(summa, lyhyt(valittuKat), kateisella, [
+  const {rivi1, rivi2} = palauteTeksti(summa, lyhyt(valittuKat), kateisella || (luotolla ? "luotto" : ""), [
     summa >= 50 && tuntiTeksti(summa) ? `Se on ${tuntiTeksti(summa)}.` : "",
     rx && rx.tila === "yli" ? `${lyhyt(valittuKat)}-raja ylittyi ${eur(-rx.jaljella)}.`
       : rx && rx.tila === "varoitus" ? `${lyhyt(valittuKat)}: rajasta jäljellä ${eur(rx.jaljella)}.` : ""]);

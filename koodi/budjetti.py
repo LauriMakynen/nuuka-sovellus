@@ -18,7 +18,7 @@ KANSIO = ka.KANSIO  # datakansio (KULUANALYYSI_DATA tai ohjelman kansio)
 # Sovelluksen omat tiedostot (pikakirjaukset, PIN, varmenteet). SAASTO_DATA vaihtaa kansion (testit).
 DATA = os.path.abspath(os.environ.get("SAASTO_DATA") or os.path.join(SOVELLUS, "data"))
 PIKA = os.path.join(DATA, "pikakirjaukset.csv")
-PIKA_KENTAT = ["id", "pvm", "aika", "summa", "kategoria", "selite", "kateinen"]   # kateinen: 1 = maksettu käteisellä
+PIKA_KENTAT = ["id", "pvm", "aika", "summa", "kategoria", "selite", "kateinen", "luotto"]   # 1 = maksettu käteisellä / luottokortilla
 os.makedirs(DATA, exist_ok=True)
 
 
@@ -35,7 +35,7 @@ def lue_pikakirjaukset(polku=None):
             try:
                 out.append(dict(id=r["id"], pvm=datetime.date.fromisoformat(r["pvm"]), aika=r.get("aika", ""),
                                 summa=float(r["summa"]), kategoria=r["kategoria"], selite=r.get("selite", ""),
-                                kateinen=(r.get("kateinen") or "") == "1"))
+                                kateinen=(r.get("kateinen") or "") == "1", luotto=(r.get("luotto") or "") == "1"))
             except (ValueError, KeyError):
                 continue
         return out
@@ -48,11 +48,12 @@ def _tallenna(kirjaukset):
         w.writeheader()
         for k in kirjaukset:
             w.writerow(dict(id=k["id"], pvm=k["pvm"].isoformat(), aika=k["aika"], summa=f"{k['summa']:.2f}",
-                            kategoria=k["kategoria"], selite=k["selite"], kateinen="1" if k.get("kateinen") else ""))
+                            kategoria=k["kategoria"], selite=k["selite"], kateinen="1" if k.get("kateinen") else "",
+                            luotto="1" if k.get("luotto") else ""))
     os.replace(tmp, PIKA)
 
 
-def lisaa_pikakirjaus(summa, kategoria, selite="", pvm=None, kid=None, aika=None, kateinen=False):
+def lisaa_pikakirjaus(summa, kategoria, selite="", pvm=None, kid=None, aika=None, kateinen=False, luotto=False):
     """Lisää pikakirjauksen. Sama id lisätään vain kerran (puhelimen synkronointi voi lähettää uudelleen)."""
     k = lue_pikakirjaukset()
     if kid and any(x["id"] == kid for x in k):
@@ -60,7 +61,7 @@ def lisaa_pikakirjaus(summa, kategoria, selite="", pvm=None, kid=None, aika=None
     nyt = datetime.datetime.now()
     k.append(puhdista_kirjaus(dict(id=kid or uuid.uuid4().hex[:10], pvm=pvm or nyt.date(),
                                    aika=aika or nyt.strftime("%H:%M"), summa=summa, kategoria=kategoria,
-                                   selite=selite, kateinen=kateinen)))
+                                   selite=selite, kateinen=kateinen, luotto=luotto)))
     _tallenna(k)
     return True
 
@@ -71,7 +72,7 @@ def puhdista_kirjaus(k):
     return dict(id=str(k["id"])[:40], pvm=k["pvm"], aika=str(k.get("aika") or "")[:5], summa=round(abs(k["summa"]), 2),
                 kategoria=str(k["kategoria"]).replace(";", ",").replace("\n", " "),
                 selite=str(k.get("selite") or "").replace(";", ",").replace("\n", " ")[:60],
-                kateinen=bool(k.get("kateinen")))
+                kateinen=bool(k.get("kateinen")), luotto=bool(k.get("luotto")) and not k.get("kateinen"))
 
 
 def poista_pikakirjaus(kid):
@@ -131,7 +132,7 @@ def kirjauskategoriat(data):
         if r["type"] == "Meno":
             lkm[r["cat"]] += 1
     kat = [k for k, m in meta.items() if m["tyyppi"] == "Meno" and ryhma(k, meta, aset) == "Muuttuva"
-           and k != ka.KATEINEN]                 # käteisnosto ei ole ostos: käteisostos kirjataan omaan kategoriaansa
+           and k not in (ka.KATEINEN, ka.LUOTTOKORTTI)]   # nosto ja laskun maksu eivät ole ostoksia
     kat.sort(key=lambda k: (k == "Muut", -lkm[k]))
     return kat
 
@@ -150,11 +151,11 @@ def lyhyt(kat):
 
 def tasmayta(pika, rivit):
     """Yhdistää pikakirjauksen tiliotteen tapahtumaan: sama summa (±1 snt), pankin maksupäivä 1 pv ennen – 6 pv jälkeen.
-    Käteisellä maksettuja ei täsmätä: ne eivät näy tiliotteella (ks. lompakko).
+    Käteisellä ja luottokortilla maksettuja ei täsmätä: ne eivät näy tiliotteella (ks. lompakko, luottotili).
     Palauttaa joukon täsmättyjen pikakirjausten id:itä."""
-    vapaat = [r for r in rivit if r["type"] in ("Meno", "Sivuun") and r["amt"] < 0]
+    vapaat = [r for r in rivit if r["type"] in ("Meno", "Sivuun") and r["amt"] < 0 and not r.get("luottolasku")]
     kaytetyt, tasmatyt = set(), set()
-    for k in sorted((x for x in pika if not x.get("kateinen")), key=lambda x: (x["pvm"], x["aika"])):
+    for k in sorted((x for x in pika if not x.get("kateinen") and not x.get("luotto")), key=lambda x: (x["pvm"], x["aika"])):
         for i, r in enumerate(vapaat):
             if i in kaytetyt:
                 continue
@@ -177,6 +178,39 @@ def lompakko(nostot, kateisostot, alku):
     return dict(nosto_k=(nostot - nostoista) / nostot if nostot > 0 else 1.0,
                 osto_k=uusista / kateisostot if kateisostot > 0 else 1.0,
                 jaljella=round(alku - vanhasta + nostot - nostoista, 2))
+
+
+def luottotili(rivit, pika):
+    """Luottokortti: kirjaukset maksutavalla Luotto lasketaan menoksi ostopäivänä, ja laskun maksu käyttötililtä
+    (r["luottolasku"]) kuittaa ne. Tapahtumat aikajärjestyksessä (saman päivän lasku ennen ostoja): velka kasvaa
+    ostoista; laskun ylittävä osa on kirjaamattomia ostoja, jotka lasketaan menoksi laskun päivänä.
+    Palauttaa jaljella (maksamaton velka) ja kirjaamatta [{pvm, summa}]."""
+    tap = sorted([(r["date"], 0, -r["amt"]) for r in rivit if r.get("luottolasku")]
+                 + [(k["pvm"], 1, k["summa"]) for k in pika if k.get("luotto")])
+    velka, kirjaamatta = 0.0, []
+    for pvm, laji, summa in tap:
+        if laji == 0:
+            yli = summa - velka
+            velka = max(0.0, velka - summa)
+            if yli > 0.005:
+                kirjaamatta.append(dict(pvm=pvm, summa=round(yli, 2)))
+        else:
+            velka += summa
+    return dict(jaljella=round(velka, 2), kirjaamatta=kirjaamatta)
+
+
+LUOTTO_KIRJAAMATTA = "Luottokortti, kirjaamatta"
+
+
+def muuttuvat_pankista(rivit, meta, aset, pika, kk=None):
+    """Tiliotteen muuttuvat menot budjettia varten [{pvm, summa, kat, nimi, kateinen}]: luottokortin laskun maksut
+    korvataan niiden kirjaamattomalla osalla (luottokirjaukset ovat jo mukana ostopäivänään). kk = None: kaikki."""
+    out = [dict(pvm=r["date"], summa=-r["amt"], kat=r["cat"], nimi=r["merch"], kateinen=bool(r.get("kateinen")))
+           for r in rivit if (kk is None or r["kk"] == kk) and r["type"] == "Meno" and not r.get("luottolasku")
+           and ryhma(r["cat"], meta, aset) == "Muuttuva"]
+    out += [dict(pvm=x["pvm"], summa=x["summa"], kat=ka.LUOTTOKORTTI, nimi=LUOTTO_KIRJAAMATTA, kateinen=False)
+            for x in luottotili(rivit, pika)["kirjaamatta"] if kk is None or x["pvm"].strftime("%Y-%m") == kk]
+    return out
 
 
 def lompakon_alku(rivit, pika, meta, aset, M):
@@ -209,10 +243,11 @@ def tilanne(tanaan=None):
     # muuttuvat menot tässä kuussa: pankin tapahtumat + täsmäämättömät pikakirjaukset
     tapahtumat = []
     if pb["kohde"] == M:
-        for r in rivit:
-            if r["kk"] == M and r["type"] == "Meno" and ryhma(r["cat"], meta, aset) == "Muuttuva":
-                tapahtumat.append(dict(pvm=r["date"], summa=-r["amt"], kat=r["cat"], nimi=r["merch"], lahde="pankki",
-                                       kateinen=bool(r.get("kateinen"))))
+        tapahtumat += [dict(t, lahde="pankki") for t in muuttuvat_pankista(rivit, meta, aset, pika, M)]
+    if aset.get("luottokortin_lasku"):
+        for x in luottotili(rivit, pika)["kirjaamatta"]:
+            if 0 <= (tanaan - x["pvm"]).days < 7:
+                varoitukset.append(f"Luottokortin laskussa oli {x['summa']:.2f} € kirjaamattomia ostoja – laskettu menoksi.".replace(".", ",", 1))
     for k in pika:
         if k["id"] not in tasm and k["pvm"].strftime("%Y-%m") == M:
             tapahtumat.append(dict(pvm=k["pvm"], summa=k["summa"], kat=k["kategoria"], nimi=k["selite"] or lyhyt(k["kategoria"]),
@@ -286,8 +321,7 @@ def viikot(tanaan=None, n=6):
     rivit, meta, aset = data["rivit"], data["meta"], data["aset"]
     pika = lue_pikakirjaukset()
     tasm = tasmayta(pika, rivit)
-    tap = [dict(pvm=r["date"], summa=-r["amt"], kat=r["cat"]) for r in rivit
-           if r["type"] == "Meno" and ryhma(r["cat"], meta, aset) == "Muuttuva"]
+    tap = [dict(pvm=t["pvm"], summa=t["summa"], kat=t["kat"]) for t in muuttuvat_pankista(rivit, meta, aset, pika)]
     tap += [dict(pvm=k["pvm"], summa=k["summa"], kat=k["kategoria"]) for k in pika
             if k["id"] not in tasm and not k.get("kateinen")]       # käteisostot: nosto on jo mukana viikossaan
     ma = tanaan - datetime.timedelta(days=tanaan.weekday())
@@ -318,14 +352,14 @@ def tilannekuva(tanaan=None):
     M = pb["kohde"]
     pika = lue_pikakirjaukset()
     tasm = tasmayta(pika, rivit)
-    pankki = [dict(pvm=r["date"].isoformat(), summa=round(-r["amt"], 2), kat=r["cat"], nimi=r["merch"],
-                   kateinen=bool(r.get("kateinen")))
-              for r in rivit if r["kk"] == M and r["type"] == "Meno" and ryhma(r["cat"], meta, aset) == "Muuttuva"]
+    pankki = [dict(pvm=t["pvm"].isoformat(), summa=round(t["summa"], 2), kat=t["kat"], nimi=t["nimi"], kateinen=t["kateinen"])
+              for t in muuttuvat_pankista(rivit, meta, aset, pika, M)]
     pika_kk = [dict(id=k["id"], pvm=k["pvm"].isoformat(), summa=k["summa"], kat=k["kategoria"], nimi=k["selite"],
-                    kateinen=bool(k.get("kateinen")))
+                    kateinen=bool(k.get("kateinen")), luotto=bool(k.get("luotto")))
                for k in pika if k["id"] not in tasm and k["pvm"].strftime("%Y-%m") == M]
     viimeiset = [dict(id=k["id"], pvm=k["pvm"].isoformat(), aika=k["aika"], summa=k["summa"], kat=k["kategoria"],
-                      selite=k["selite"], tasmatty=k["id"] in tasm, kateinen=bool(k.get("kateinen")))
+                      selite=k["selite"], tasmatty=k["id"] in tasm, kateinen=bool(k.get("kateinen")),
+                      luotto=bool(k.get("luotto")))
                  for k in sorted(pika, key=lambda k: (k["pvm"], k["aika"]), reverse=True)[:20]]
     t = tilanne(tanaan)
     vk = [dict(alku=w["alku"].isoformat(), loppu=w["loppu"].isoformat(), yht=round(w["yht"], 2),
@@ -399,6 +433,8 @@ def tilannekuva(tanaan=None):
                 jako={k: round(v, 2) for k, v in t["jako"].items()},
                 kategoriat=[[k, lyhyt(k)] for k in kirjauskategoriat(data)],
                 pankki=pankki, pika=pika_kk, viimeiset=viimeiset, viikot=vk, polku=polku,
+                luotto=osa("luottokortti", lambda: dict(jaljella=luottotili(rivit, pika)["jaljella"],
+                                                        lasku=aset["luottokortin_lasku"]) if aset.get("luottokortin_lasku") else None),
                 tiliote_pvm=viimeisin.isoformat() if viimeisin else None,
                 tiliote_rivit=len(rivit),   # kaikki tiliotteen rivit (tuplien tarkistus, e2e)
                 ennuste=dict(tulos=round(enn["tulos_enn"]), ala=round(enn["tulos_ala"]), yla=round(enn["tulos_yla"]),
@@ -463,7 +499,8 @@ def synkronoi(lisattavat, poistettavat):
         except (KeyError, ValueError, TypeError):
             continue
         lisaa_pikakirjaus(summa, str(k.get("kategoria") or "Muut"), str(k.get("selite") or ""), pvm,
-                          kid=kid, aika=str(k.get("aika") or "")[:5], kateinen=bool(k.get("kateinen")))
+                          kid=kid, aika=str(k.get("aika") or "")[:5], kateinen=bool(k.get("kateinen")),
+                          luotto=bool(k.get("luotto")))
         ok_lisatty.append(k["id"])
     for kid in poistettavat or []:
         poista_pikakirjaus(str(kid))
@@ -515,7 +552,9 @@ def puskuritiedot(rivit, pika, tasm, tanaan):
         # tilitapahtumat saldon jälkeen; siirrot omien tilien välillä eivät muuta yhteissaldoa
         muutos = sum(r["amt"] for r in rivit if r["kirj"] > d and r["type"] != "Oma siirto")
         # pikakirjaukset, jotka eivät vielä näy tiliotteella (käteisostot eivät koske tiliä: nosto näkyy jo)
-        muutos -= sum(k["summa"] for k in pika if k["id"] not in tasm and k["pvm"] > d and not k.get("kateinen"))
+        # (luottokorttiostot eivät koske tiliä ennen laskun maksua, joka näkyy tiliotteella)
+        muutos -= sum(k["summa"] for k in pika if k["id"] not in tasm and k["pvm"] > d and not k.get("kateinen")
+                      and not k.get("luotto"))
         out.update(saldo=round(v + muutos, 2), saldo_pvm=d.isoformat(), annettu=round(v, 2))
     return out
 
