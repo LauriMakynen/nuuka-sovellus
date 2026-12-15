@@ -932,7 +932,10 @@ def analyysi(rivit, meta, aset, tilconf, nyt, enn=None, hist=None, vuosimenot=No
                       yhteensa=_snt(math.fsum(t["kk"].values())))
                  for t in tilausdata(tilrivit, [kk_nimi(k) for k in kkt], tilconf or {}, enn)]
     jarj = sorted(range(len(rivit)), key=lambda i: (rivit[i]["date"], rivit[i]["kirj"], i), reverse=True)
-    tapahtumat = [[r["date"].isoformat(), _snt(r["amt"]), r["merch"], r["cat"], r["type"], 1 if r["cat"] in TUNTEMATTOMAT else 0]
+    # [maksupäivä, summa, kauppa, kategoria, tyyppi, tunnistamaton, saaja tiliotteella (menoille; ostoksen siirto ja
+    # hakusanan osumat), kuukausi vain, jos se poikkeaa maksupäivän kuukaudesta (ensimmäistä kuukautta edeltävät rivit)]
+    tapahtumat = [[r["date"].isoformat(), _snt(r["amt"]), r["merch"], r["cat"], r["type"], 1 if r["cat"] in TUNTEMATTOMAT else 0,
+                   r["payee"] if r["amt"] < 0 else ""] + ([r["kk"]] if r["kk"] != r["date"].strftime("%Y-%m") else [])
                   for r in (rivit[i] for i in jarj)]
     return dict(vuodet=sorted({int(k[:4]) for k in kkt}), kuukaudet=kuukaudet,
                 vuosi_ennuste=_vuosi_ennuste(kuukaudet, aset, nyt.year, enn, vuosimenot),
@@ -2776,13 +2779,44 @@ def ehdota_hakusana(nimi):
     return " ".join(osat).replace(";", "").replace(",", "")
 
 
-def lisaa_kategoriatiedostoon(kategoria, hakusana, uusi_ryhma=None, tyyppi="Meno", suunta="-"):
+def lisaa_kategoriatiedostoon(kategoria, hakusana, uusi_ryhma=None, tyyppi="Meno", suunta="-", ensin=False):
     """Lisää hakusanan olemassa olevalle kategoriariville tai luo uuden kategoriarivin.
     Uusi meno lisätään ennen yleistä Muut-riviä; muut tyypit (tulot, siirrot...) ennen ensimmäistä Meno-riviä,
-    koska rivit luetaan ylhäältä alas ja ensimmäinen osuma ratkaisee."""
+    koska rivit luetaan ylhäältä alas ja ensimmäinen osuma ratkaisee.
+
+    ensin=True (ostoksen siirto puhelimesta, siirra_hakusanalla): sääntö menee ennen kaikkia sääntöjä, jotka voivat osua
+    menoon (suunta - tai tyhjä), jotta se voittaa kaupan aiemman säännön; täsmälleen sama hakusana poistetaan muilta
+    riveiltä. Jos ensimmäinen menoon osuva rivi on jo saman kategorian, sana lisätään siihen; muuten uusi rivi saa
+    kategorian ensimmäisen rivin ryhmän ja tiivistelmän (kategorian tiedot luetaan ensimmäiseltä riviltä)."""
     polku = os.path.join(KANSIO, "kategoriat.csv")
     with open(polku, encoding="utf-8-sig") as f:
         rivit = f.read().splitlines()
+    on_saanto = lambda r: len(r.split(";")) >= 6 and not r.lstrip().startswith("#") and not r.startswith("tyyppi;")  # noqa: E731
+    if ensin:
+        hs = hakusana.upper()
+        malli = None
+        for i, r in enumerate(rivit):
+            if not on_saanto(r):
+                continue
+            o = r.split(";")
+            if o[1] == kategoria and malli is None:
+                malli = o
+            sanat = [x for x in o[5].split(",") if x != ""]
+            if any(x.upper() == hs for x in sanat):
+                o[5] = ",".join(x for x in sanat if x.upper() != hs)
+                rivit[i] = ";".join(o)
+        ix = next((i for i, r in enumerate(rivit) if on_saanto(r) and r.split(";")[4] in ("-", "")), None)
+        if ix is None:
+            ix = len(rivit)
+        o = rivit[ix].split(";") if ix < len(rivit) else None
+        if o and o[1] == kategoria and o[4] == "-":
+            o[5] = (o[5] + "," + hakusana) if o[5] else hakusana
+            rivit[ix] = ";".join(o)
+        else:
+            ryhma, tiiv = (malli[2], malli[3]) if malli else ((uusi_ryhma or "Toistuva") if tyyppi == "Meno" else "", "")
+            rivit.insert(ix, f"{malli[0] if malli else tyyppi};{kategoria};{ryhma};{tiiv};-;{hakusana}")
+        _kirjoita_rivit("kategoriat.csv", rivit)
+        return
     for i, r in enumerate(rivit):
         o = r.split(";")
         if len(o) >= 6 and not r.lstrip().startswith("#") and o[1] == kategoria and o[0] != "tyyppi":
@@ -2821,6 +2855,12 @@ def merkitse_kertaluonteiseksi(valitut, selite="", kategoria=ISOT_HANKINNAT):
     _, meta = lue_kategoriat()
     if kategoria not in meta:
         lisaa_kategoriatiedostoon(kategoria, "", "Kertaluonteinen")
+    return lisaa_poikkeukset(valitut, kategoria, "Meno", selite)
+
+
+def lisaa_poikkeukset(valitut, kategoria, tyyppi="Meno", selite=""):
+    """Yksi poikkeukset.csv-rivi per tiliotteen rivi (kuukausi + nimi + täsmälleen sama summa ±0,005), joten muut saman
+    kaupan rivit eivät muutu. Palauttaa lisättyjen rivien määrän (sama rivi ei tule kahdesti)."""
     polku = os.path.join(KANSIO, "poikkeukset.csv")
     if os.path.exists(polku):
         with open(polku, encoding="utf-8-sig") as f:
@@ -2832,7 +2872,7 @@ def merkitse_kertaluonteiseksi(valitut, selite="", kategoria=ISOT_HANKINNAT):
     for r in valitut:
         sana = next((x for x in (r["payee"] if r["amt"] < 0 else r["payer"], r["lji"])
                      if x and x.strip() not in ("-", "")), "").replace(";", " ").strip()
-        uusi = f"{r['kk']};{sana};{r['amt'] - 0.005:.3f};{r['amt'] + 0.005:.3f};Meno;{kategoria};;{selite}"
+        uusi = f"{r['kk']};{sana};{r['amt'] - 0.005:.3f};{r['amt'] + 0.005:.3f};{tyyppi};{kategoria};;{selite}"
         if uusi not in rivit:
             rivit.append(uusi)
             lisatty += 1

@@ -53,7 +53,7 @@ def analyysi(tanaan=None):
     a = bu.analyysi(tanaan)
     if a is None:
         return {"ok": False, "virhe": "Tiliotteita ei ole vielä tuotu."}
-    return dict(a, ok=True)
+    return dict(a, ok=True, siirtokategoriat=siirtokategoriat(bu.lataa()["meta"]))
 
 
 # ---------------------------------------------------------------- tiliotteen tuonti ja luokittelu
@@ -219,6 +219,67 @@ def luokittele(nimi, kategoria, hakusana=None, uusi_tyyppi=None, tanaan=None):
         return {"ok": False, "virhe": str(e)}
     ka.paivita_tiedot(tanaan)
     return {"ok": True, "hakusana": hs, "tila": bu.tilannekuva(tanaan)}
+
+
+# ---------------------------------------------------------------- ostoksen siirto toiseen kategoriaan (Analyysi → Tapahtumat)
+
+SIIRTO_EI = (ka.KATEINEN, ka.LUOTTOKORTTI)   # nosto ja luottokortin lasku: oma käsittely (lompakko, luottotili)
+HAKUSANA_MAX = 40
+
+
+def siirtokategoriat(meta):
+    """Kategoriat, joihin ostoksen voi siirtää (kuten luokittelussa, ilman käteistä ja luottokorttia)."""
+    return [k for k in ka.menokategoriat(meta) if k not in SIIRTO_EI]
+
+
+def _siirrettavat(rivit, nimi):
+    return [r for r in rivit if r["amt"] < 0 and r["payee"] == nimi and r["type"] == "Meno" and r["cat"] not in SIIRTO_EI]
+
+
+def siirra_kategoriaan(nimi, kategoria, kaikki, pvm=None, summa=None, hakusana=None, tanaan=None):
+    """Siirtää tiliotteen menon toiseen kategoriaan. nimi = saajan nimi tiliotteella (analyysin tapahtumarivin 7. kenttä).
+    kaikki=True: kaupan hakusana (oletus ka.ehdota_hakusana(nimi)) kategoriaan ennen kaikkia muita menoon osuvia
+    sääntöjä (ensimmäinen osuma ratkaisee), joten myös tulevat ostot menevät sinne. kaikki=False: vain rivi, jonka
+    maksupäivä on pvm ja summa summa, poikkeukset.csv:hen (kuukausi + nimi + summa ±0,005).
+    Palauttaa {ok, siirretty (rivejä nyt kategoriassa säännön tai poikkeuksen ansiosta), kategoria, hakusana, tila}."""
+    nimi = str(nimi or "").strip()
+    kategoria = str(kategoria or "").strip()
+    d = bu.lataa()
+    if not nimi or not d["rivit"]:
+        return {"ok": False, "virhe": "Kauppa puuttuu."}
+    if kategoria not in siirtokategoriat(d["meta"]):
+        return {"ok": False, "virhe": f"Tuntematon kategoria: {kategoria}"}
+    ehdokkaat = _siirrettavat(d["rivit"], nimi)
+    if not ehdokkaat:
+        return {"ok": False, "virhe": "Kauppaa ei löytynyt tiliotteen menoista."}
+    tyyppi = d["meta"][kategoria]["tyyppi"]
+    hs = None
+    if kaikki:
+        hs = str(hakusana or "").strip().upper() or ka.ehdota_hakusana(nimi)
+        if ";" in hs or "," in hs:
+            return {"ok": False, "virhe": "Hakusanassa ei voi olla puolipistettä eikä pilkkua."}
+        if not 2 <= len(hs) <= HAKUSANA_MAX:
+            return {"ok": False, "virhe": f"Hakusanan pituus on 2–{HAKUSANA_MAX} merkkiä."}
+        if hs not in " | ".join([nimi, ehdokkaat[0]["lji"]]).upper():
+            return {"ok": False, "virhe": "Hakusana ei osu tämän kaupan nimeen."}
+        ka.lisaa_kategoriatiedostoon(kategoria, hs, tyyppi=tyyppi, ensin=True)
+    else:
+        try:
+            p, s = datetime.date.fromisoformat(str(pvm)), float(summa)
+        except (TypeError, ValueError):
+            return {"ok": False, "virhe": "Ostoksen päivä tai summa puuttuu."}
+        rivi = next((r for r in ehdokkaat if r["date"] == p and abs(r["amt"] - s) < 0.005), None)
+        if rivi is None:
+            return {"ok": False, "virhe": "Ostosta ei löytynyt tiliotteelta."}
+        ka.lisaa_poikkeukset([rivi], kategoria, tyyppi, "siirretty")
+    ka.paivita_tiedot(tanaan)
+    uudet = bu.lataa()["rivit"]
+    if kaikki:
+        siirretty = sum(1 for r in uudet if r["amt"] < 0 and r["cat"] == kategoria
+                        and hs in " | ".join([r["payee"], r["lji"]]).upper())
+    else:
+        siirretty = 1
+    return {"ok": True, "siirretty": siirretty, "kategoria": kategoria, "hakusana": hs, "tila": bu.tilannekuva(tanaan)}
 
 
 # ---------------------------------------------------------------- puhelimen PIN

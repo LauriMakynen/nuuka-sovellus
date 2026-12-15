@@ -117,6 +117,10 @@ def _nuuka_kasittele(polku, metodi, runko_json):
         return tulos(api.luokittele(runko.get("nimi"), runko.get("kategoria"), runko.get("hakusana"),
                                     runko.get("uusi_tyyppi")))
 
+    def siirra():
+        return tulos(api.siirra_kategoriaan(runko.get("nimi"), runko.get("kategoria"), runko.get("kaikki") is True,
+                                            runko.get("pvm"), runko.get("summa"), runko.get("hakusana")))
+
     def tekoaly_pyynto():
         return 200, api.tekoaly_pyynto()
 
@@ -151,6 +155,7 @@ def _nuuka_kasittele(polku, metodi, runko_json):
         "/api/varmuuskopio/tehty": {"POST": varmuuskopio_tehty},
         "/api/luokittelu": {"GET": luokittelu},
         "/api/luokittele": {"POST": luokittele},
+        "/api/siirra": {"POST": siirra},
         "/api/tekoaly/pyynto": {"GET": tekoaly_pyynto},
         "/api/tekoaly/vastaus": {"POST": tekoaly_vastaus},
         "/api/tekoaly/virhe": {"POST": tekoaly_virhe},

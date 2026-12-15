@@ -332,6 +332,20 @@ a.rivi.tap{color:inherit;text-decoration:none}
 .rivi.tap.tuntematon{background:var(--huom-bg);border-top-color:transparent;border-radius:10px;padding:8px 10px;margin:3px 0}
 .rivi.tap.tuntematon .pieni-teksti{color:var(--huom-teksti);font-weight:700}
 .rivi.tap>span:last-child{white-space:nowrap}
+/* Kategorian ostot ja ostoksen siirto (v45) */
+a.katlinkki{display:block;color:inherit;text-decoration:none;-webkit-tap-highlight-color:transparent}
+a.katlinkki:active{opacity:.6}
+.nuoli{color:var(--heikko);font-weight:700}
+h2.tapkat{display:flex;align-items:center;gap:6px}
+h2.tapkat button.takaisin{width:44px;height:44px;flex:none;padding:0;font-size:26px;line-height:1;border-radius:999px;color:var(--aksentti);
+background:linear-gradient(180deg,var(--kortti),var(--kuoppa));box-shadow:inset 0 1px 0 var(--kiilto),0 3px 0 var(--toissija-ala)}
+h2.tapkat>span{min-width:0;overflow-wrap:anywhere}
+.tapsumma{font-size:20px;color:var(--teksti);font-variant-numeric:tabular-nums}
+.rivi.tap.siirto.auki{background:var(--kuoppa);border-radius:10px 10px 0 0;padding:8px 10px;border-top-color:transparent}
+.siirtopaneeli{background:var(--kuoppa);border-radius:0 0 12px 12px;padding:4px 10px 12px;margin-bottom:6px}
+.siirtopaneeli select{width:100%;font-size:16px;padding:10px 12px;margin:6px 0 4px;border:0;color:var(--teksti);min-height:44px}
+.siirtolaji label.valinta{display:flex;gap:8px;align-items:center;min-height:44px;font-size:15px}
+.siirtolaji label.valinta input{width:22px;height:22px;min-height:0;margin:0;padding:0;border:0;box-shadow:none;background:none;accent-color:var(--aksentti);flex:none}
 /* Clauden vuosianalyysi (v44): lähetettävät luvut taulukkona, vastaus ja vahvistusnapit */
 .vataulu{display:grid;grid-template-columns:auto repeat(4,minmax(0,1fr));font-size:13px;font-variant-numeric:tabular-nums;margin:4px 0}
 .vataulu>span{padding:6px 0 6px 6px;border-top:1px solid var(--raja);text-align:right;white-space:nowrap}
@@ -617,7 +631,7 @@ function varmuuskopioMuistutus(t, tanaan){
 // ---------- synkronointi kotikoneen kanssa ----------
 // Kotinäytön sovellus pysyy iPhonen muistissa päiviä, jolloin sivua ei ladata uudelleen eikä uusi versio tule perille.
 // Kotikone kertoo oman versionsa tilannekuvassa (tila.versio); jos se on uudempi kuin tämä sivu, sivu ladataan kerran.
-const SOVELLUSVERSIO = 44;
+const SOVELLUSVERSIO = 45;
 function tarkistaVersio(){
   if (!tila || !tila.versio || tila.versio <= SOVELLUSVERSIO || kirjoittaa()) return;
   let yritetty = null; try { yritetty = sessionStorage.getItem("ladattuVersio"); } catch(e){}
@@ -1083,10 +1097,12 @@ function kategoriakortti(t){
   const selite = R.some(x => x.oma) ? "Lihavoitu = raja, jonka asetit. Muut: tavallinen kuukautesi."
     : R.some(x => x.raja !== null) ? "Vertailuna tavallinen kuukautesi." : "";
   return `<div class="kortti"><h2>Kategoriat</h2>
-    ${R.map(x => `<div class="rivi" style="border:0;padding-bottom:0"><span>${esc(x.kategoria)}</span><span>${x.raja === null ? `<b>${eur(x.kaytetty)}</b>`
+    ${R.map(x => { const sis = `<div class="rivi" style="border:0;padding-bottom:0">${x.kaytetty > 0.005 ? katNimi(x.kategoria) : `<span>${esc(x.kategoria)}</span>`}<span>${x.raja === null ? `<b>${eur(x.kaytetty)}</b>`
       : `<b class="${x.luokka === "y" ? "miinus" : ""}">${eur(x.kaytetty)}</b> <span class="ali">/ ${x.oma ? `<b>${eur(x.raja)}</b>` : eur(x.raja)}</span>`}</span></div>
-      ${x.raja === null ? `<div style="height:8px"></div>` : `<div class="katpalkki"><span class="${x.luokka}" style="width:${Math.round(Math.min(1, x.osuus) * 100)}%"></span></div>`}`).join("")}
-    ${selite ? `<p class="ali">${selite}</p>` : ""}</div>`;
+      ${x.raja === null ? `<div style="height:8px"></div>` : `<div class="katpalkki"><span class="${x.luokka}" style="width:${Math.round(Math.min(1, x.osuus) * 100)}%"></span></div>`}`;
+      return x.kaytetty > 0.005 ? katLinkki(x.kategoria, tila.kk, sis) : sis; }).join("")}
+    ${selite ? `<p class="ali">${selite}</p>` : ""}
+    <p class="pieni-teksti" style="margin:6px 0 0">Napauta kategoriaa, niin näet sen ostot tiliotteelta.</p></div>`;
 }
 // Mistä budjetti tulee: tulot → arkeen koko kuussa (rivit kotikoneen budjettirivit(), arkikielellä)
 function budjettikortti(t){
@@ -1305,7 +1321,7 @@ function vuosiOsio(a, vuosi){
       <p class="ali" style="margin:8px 0 0">${esc(e.peruste || "")}</p>`
       : `<div class="rivi"><span>Kuukausia tiliotteella</span><span>${V.kuukaudet.length}</span></div>`}
     <p class="pieni-teksti" style="margin:10px 0 0">Tiliotteen mukaan · viimeisin ${esc(pvm)}</p></div>`;
-  return valitsin + paa + vuosiYhteenveto(a, V) + vuosiKategoriakortti(V.kuukaudet)
+  return valitsin + paa + vuosiYhteenveto(a, V) + vuosiKategoriakortti(V.kuukaudet, V.vuosi)
     + (PAIKALLINEN ? vuosianalyysiKortti(V.vuosi) : "")
     + (tila && tila.vuosi && tila.vuosi.vuosi === V.vuosi ? lisa(vuosikortti(false), kuukausiTiivistelmat(tila, null, PUSKURI_TAVOITE_KK).vuosi) : "");
 }
@@ -1384,17 +1400,22 @@ function vuosiKategoriat(kuukaudet, n){
   return {top: kaikki.slice(0, muut.length ? n : kaikki.length), muut, muutYht: muut.reduce((t, x) => t + x[1], 0),
           yhteensa: kaikki.reduce((t, x) => t + x[1], 0)};
 }
-function vuosiKategoriakortti(kuukaudet){
+function vuosiKategoriakortti(kuukaudet, vuosi){
   const K = vuosiKategoriat(kuukaudet);
   if (!K.top.length) return "";
-  const max = K.top[0][1];
-  const rivi = ([k, v]) => `<div class="rivi" style="border:0;padding-bottom:0"><span>${esc(k)}</span><span><b>${eur(v)}</b> <span class="pieni-teksti">${Math.round(100 * v / K.yhteensa)} %</span></span></div>
-    <div class="katpalkki"><span style="width:${Math.max(1, Math.round(100 * v / max))}%"></span></div>`;
+  const max = K.top[0][1], j = String(vuosi || "");
+  const rivi = ([k, v]) => katLinkki(k, j, `<div class="rivi" style="border:0;padding-bottom:0">${katNimi(k)}<span><b>${eur(v)}</b> <span class="pieni-teksti">${Math.round(100 * v / K.yhteensa)} %</span></span></div>
+    <div class="katpalkki"><span style="width:${Math.max(1, Math.round(100 * v / max))}%"></span></div>`);
   return `<div class="kortti"><h2>Mihin rahat menivät</h2>${K.top.map(rivi).join("")}
     ${K.muut.length ? `<details class="muut"><summary class="rivi" style="border:0;padding-bottom:6px"><span>Muut yhteensä (${K.muut.length})</span><span><b>${eur(K.muutYht)}</b></span></summary>
-      ${K.muut.map(([k, v]) => `<div class="rivi pieni"><span>${esc(k)}</span><span>${eur(v)}</span></div>`).join("")}</details>` : ""}
+      ${K.muut.map(([k, v]) => katLinkki(k, j, `<div class="rivi pieni">${katNimi(k)}<span>${eur(v)}</span></div>`)).join("")}</details>` : ""}
     <p class="ali" style="margin:8px 0 0">Menot yhteensä ${eur(K.yhteensa)}.</p></div>`;
 }
+// Kategoriarivi linkkinä kategorian ostoihin (Analyysi → Tapahtumat suodatettuna kategoriaan ja jaksoon).
+function katLinkki(kategoria, jakso, sisalto){
+  return `<a class="katlinkki" href="#analyysi" data-k="${esc(kategoria)}" data-j="${esc(jakso)}" onclick="kategorianOstot(event, this.dataset.k, this.dataset.j)" aria-label="${esc(kategoria)}: näytä ostot">${sisalto}</a>`;
+}
+function katNimi(k){ return `<span>${esc(k)} <span class="nuoli" aria-hidden="true">›</span></span>`; }
 // Taitettava alaosa, jonka avaus muistetaan piirtojen yli (sama `avoimet`-joukko kuin lisäkorteilla).
 function taitto(avain, otsake, sisalto){
   return `<details class="muut" data-lisa="${esc(avain)}"${avoimet.has(avain) ? " open" : ""}><summary class="rivi" style="border:0;padding-bottom:6px">${otsake}</summary>${sisalto}</details>`;
@@ -1448,9 +1469,10 @@ function kuukausiOsio(a, valittu){
   const R = kuukausiKategoriat(x, T.keskiarvo_kategoriat), max = Math.max(1, ...R.map(r => Math.max(r.summa, r.ka || 0)));
   const vrt = R.some(r => r.ero !== null);
   const kat = R.length ? `<div class="kortti"><h2>Kategoriat</h2>
-    ${R.map(r => `<div class="rivi" style="border:0;padding-bottom:0"><span>${esc(r.kategoria)}</span><span><b>${eur(r.summa)}</b>${r.ero !== null
+    ${R.map(r => { const sis = `<div class="rivi" style="border:0;padding-bottom:0">${r.summa > 0.004 ? katNimi(r.kategoria) : `<span>${esc(r.kategoria)}</span>`}<span><b>${eur(r.summa)}</b>${r.ero !== null
       ? ` <span class="pieni-teksti ero${Math.abs(r.ero) >= 10 && r.ka >= 0.005 ? (r.ero > 0 ? " kasvoi" : " laski") : ""}">${eroTeksti(r)}</span>` : ""}</span></div>
-      <div class="katpalkki karvo"><span style="width:${Math.round(100 * r.summa / max)}%"></span>${r.ka ? `<i style="left:${Math.min(99, Math.round(100 * r.ka / max))}%" title="keskiarvo ${eur(r.ka)}"></i>` : ""}</div>`).join("")}
+      <div class="katpalkki karvo"><span style="width:${Math.round(100 * r.summa / max)}%"></span>${r.ka ? `<i style="left:${Math.min(99, Math.round(100 * r.ka / max))}%" title="keskiarvo ${eur(r.ka)}"></i>` : ""}</div>`;
+      return r.summa > 0.004 ? katLinkki(r.kategoria, k, sis) : sis; }).join("")}
     <p class="ali" style="margin:8px 0 0">${vrt ? "Pystyviiva = 3 edellisen kuukauden keskiarvo." : "Vertailu näkyy, kun tiliotteella on aiempia kuukausia."}</p></div>` : "";
   const ostoRivi = ([p, n, s, kt]) => `<div class="rivi pieni"><span>${esc(pvmTeksti(p))} ${esc(n)}<br><span class="pieni-teksti">${esc(kt)}</span></span><span>${eur(s, 2)}</span></div>`;
   const kauppaRivi = ([n, s, lkm]) => `<div class="rivi pieni"><span>${esc(n)} <span class="pieni-teksti">${lkm} ${lkm === 1 ? "osto" : "ostoa"}</span></span><span>${eur(s, 2)}</span></div>`;
@@ -1534,13 +1556,22 @@ function tilauksetOsio(a){
 
 // ----- Analyysi → Tapahtumat: haku (nimi, kategoria, summa), kuukausi, vain tunnistamattomat; 50 kerrallaan -----
 // Haku päivittää vain listan (#tap_lista), ei koko näkymää, joten hakukenttä ei menetä fokusta kirjoitettaessa.
+// Rivi: [maksupäivä, summa, kauppa, kategoria, tyyppi, tunnistamaton, saaja tiliotteella (menot), kuukausi jos poikkeaa].
+// Kategorian ostot (v45): kategoriarivin napautus (Kuukausi-näkymä, Analyysi → Kuukausi ja Vuosi) avaa listan
+// suodattimella {kategoria, jakso = VVVV-KK tai VVVV}; menorivin napautus avaa siirtopaneelin (POST /api/siirra).
 const TAP_SIVU = 50;
+const SIIRTO_EI = ["Käteinen", "Luottokortti"];   // nostot ja luottokortin laskut: oma käsittely, ei siirretä
 let luokitteluEnsin = null;     // Tapahtumista napautettu tunnistamaton kauppa luokittelukortin kärkeen
 let tapHaku = "", tapKk = "", tapVainTuntemattomat = false, tapNakyvissa = TAP_SIVU;
-function tapahtumaSuodatus(tapahtumat, haku, kk, vainTuntemattomat){
+let tapKat = null;              // {kategoria, jakso}: kategorian ostot; ‹ poistaa suodatuksen
+let tapSiirto = null;           // avoin siirtopaneeli {rivi, kaikki, kategoria, hakusana, virhe}
+let tapSiirtoKiire = false, tapViesti = null;
+function riviKk(r){ return r[7] || String(r[0]).slice(0, 7); }      // kuukausi kuten analyysin kuukausiluvuissa
+function tapahtumaSuodatus(tapahtumat, haku, kk, vainTuntemattomat, kat){
   const sanat = String(haku || "").toLowerCase().replace(/€/g, " ").split(/\s+/).filter(Boolean);
   return (tapahtumat || []).filter(r => {
-    if (kk && String(r[0]).slice(0, 7) !== kk) return false;
+    if (kk && riviKk(r) !== kk) return false;
+    if (kat && (r[3] !== kat.kategoria || r[4] !== "Meno" || !riviKk(r).startsWith(kat.jakso))) return false;
     if (vainTuntemattomat && !r[5]) return false;
     if (!sanat.length) return true;
     const abs = Math.abs(Number(r[1]) || 0), d = abs.toFixed(2);
@@ -1548,42 +1579,147 @@ function tapahtumaSuodatus(tapahtumat, haku, kk, vainTuntemattomat){
     return sanat.every(s => teksti.includes(s));
   });
 }
-function tapahtumaRivi(r){
+function jaksoTeksti(j){ return String(j).length === 4 ? String(j) : kkIso(j); }
+function siirrettava(r){ return Number(r[1]) < 0 && r[4] === "Meno" && !r[5] && !!r[6] && !SIIRTO_EI.includes(r[3]); }
+// sama kuin kuluanalyysi.ehdota_hakusana: lopun numeroita sisältävät osat pois ('HESBURGER 11203' -> 'HESBURGER')
+function ehdotaHakusana(nimi){
+  const osat = String(nimi || "").toUpperCase().split(/\s+/).filter(Boolean);
+  while (osat.length > 1 && /\d/.test(osat[osat.length - 1])) osat.pop();
+  return osat.join(" ").replace(/[;,]/g, "");
+}
+// Hakusanan osumat tiliotteen menoissa. Likiarvo: Python vertaa tekstiin "saaja | tapahtumalaji", tässä vain saajaan.
+function siirtoOsumat(tapahtumat, hakusana, saaja){
+  const hs = String(hakusana || "").trim().toUpperCase();
+  if (hs.length < 2 || hs.length > 40 || /[;,]/.test(hs)) return {kelpaa: false, n: 0, muut: 0, nimet: []};
+  const osuvat = (tapahtumat || []).filter(r => Number(r[1]) < 0 && String(r[6] || "").toUpperCase().includes(hs));
+  const muut = osuvat.filter(r => r[6] !== saaja);
+  return {kelpaa: true, n: osuvat.length, muut: muut.length, nimet: Array.from(new Set(muut.map(r => r[2])))};
+}
+function osumaTeksti(O){
+  if (!O.kelpaa) return "Hakusanassa on 2–40 merkkiä, ei pilkkua eikä puolipistettä.";
+  const muut = O.muut ? ` Osuu myös ${O.muut} muuhun ostokseen: ${O.nimet.slice(0, 3).map(esc).join(", ")}${O.nimet.length > 3 ? "…" : ""} – tarkenna hakusanaa, jos ne eivät kuulu tähän.` : "";
+  return `Osuu ${O.n} ostokseen tiliotteella.${muut} Jatkossa kaikki kaupat, joiden nimessä on hakusana, menevät valittuun kategoriaan.`;
+}
+function siirtoPaneeli(r, a){
+  const S = tapSiirto, kat = (a.siirtokategoriat || []).filter(k => k !== r[3]);
+  return `<div class="siirtopaneeli" id="tap_siirto" role="group" aria-label="Siirrä ostos toiseen kategoriaan">
+    <label class="ali" for="siirto_kat">Siirrä kategoriaan</label>
+    <select id="siirto_kat" onchange="siirtoKategoria(this.value)"><option value=""${S.kategoria ? "" : " selected"} disabled>Valitse…</option>${kat.map(k =>
+      `<option value="${esc(k)}"${k === S.kategoria ? " selected" : ""}>${esc(k)}</option>`).join("")}</select>
+    <div class="siirtolaji" role="radiogroup" aria-label="Mitkä ostot siirretään">
+      <label class="valinta"><input type="radio" name="siirto_laji" value="kaikki"${S.kaikki ? " checked" : ""} onchange="siirtoLaji(true)"> Kaikki tämän kaupan ostot</label>
+      <label class="valinta"><input type="radio" name="siirto_laji" value="yksi"${S.kaikki ? "" : " checked"} onchange="siirtoLaji(false)"> Vain tämä ostos</label></div>
+    ${S.kaikki ? `<label class="ali" for="siirto_hs">Hakusana</label>
+      <input id="siirto_hs" class="pieni" type="text" maxlength="40" value="${esc(S.hakusana)}" oninput="siirtoHakusana(this.value)" autocomplete="off" autocapitalize="characters">
+      <p class="pieni-teksti" id="siirto_osumat" aria-live="polite">${osumaTeksti(siirtoOsumat(a.tapahtumat, S.hakusana, r[6]))}</p>`
+      : `<p class="pieni-teksti">Vain tämä ostos (${esc(pvmTeksti(r[0]))}${esc(r[0].slice(0, 4))}, ${eur(Math.abs(r[1]), 2)}) siirtyy. Kaupan muut ja tulevat ostot pysyvät ennallaan.</p>`}
+    ${S.virhe ? `<div class="varoitus" role="alert">${esc(S.virhe)}</div>` : ""}
+    <div class="va-napit"><button type="button" onclick="siirra()"${tapSiirtoKiire ? " disabled" : ""}>${tapSiirtoKiire ? "Siirretään…" : "Siirrä"}</button>
+      <button type="button" class="toissijainen" onclick="siirtoPeru()">Peruuta</button></div></div>`;
+}
+function tapahtumaRivi(r, j, a){
   const [p, s, n, k, , tunt] = r;
   const sis = `<span>${esc(pvmTeksti(p))}${esc(p.slice(0, 4))} ${esc(n)}<br><span class="pieni-teksti">${tunt ? (PAIKALLINEN ? PT.tapLuokittele : "Tunnistamaton – luokittele kotikoneella (Nuuka-valikko)") : esc(k)}</span></span>
     <span class="${s > 0 ? "plus" : ""}">${s > 0 ? "+" : ""}${eur(s, 2)}</span>`;
   if (tunt && PAIKALLINEN) return `<a class="rivi tap tuntematon" href="#kirjaa" data-n="${esc(n)}" onclick="luokitteluun(event, this.dataset.n)">${sis}</a>`;
+  if (a && a.siirtokategoriat && siirrettava(r)){
+    const auki = !!tapSiirto && tapSiirto.rivi === r;
+    return `<a class="rivi tap siirto${auki ? " auki" : ""}" href="#analyysi" role="button" aria-expanded="${auki}" onclick="avaaSiirto(event, ${j})">${sis}</a>${auki ? siirtoPaneeli(r, a) : ""}`;
+  }
   return `<div class="rivi tap${tunt ? " tuntematon" : ""}">${sis}</div>`;
 }
-function tapahtumaLista(tapahtumat){
-  const L_ = tapahtumaSuodatus(tapahtumat, tapHaku, tapKk, tapVainTuntemattomat), n = Math.min(tapNakyvissa, L_.length);
-  return `<p class="ali" aria-live="polite" style="margin:10px 0 4px">${L_.length ? `${L_.length} ${L_.length === 1 ? "tapahtuma" : "tapahtumaa"}${n < L_.length ? `, näytetään ${n}` : ""}` : "Ei osumia."}</p>
-    ${L_.slice(0, n).map(tapahtumaRivi).join("")}
+function tapahtumaLista(tapahtumat, a){
+  const L_ = tapahtumaSuodatus(tapahtumat, tapHaku, tapKk, tapVainTuntemattomat, tapKat), n = Math.min(tapNakyvissa, L_.length);
+  const yht = -L_.reduce((t, r) => t + (Number(r[1]) || 0), 0);
+  const maara = tapKat
+    ? (L_.length ? `<b class="tapsumma">${eur(yht, 2)}</b> · ${L_.length} ${L_.length === 1 ? "osto" : "ostoa"}${n < L_.length ? `, näytetään ${n}` : ""}` : "Ei ostoja tiliotteella.")
+    : (L_.length ? `${L_.length} ${L_.length === 1 ? "tapahtuma" : "tapahtumaa"}${n < L_.length ? `, näytetään ${n}` : ""}` : "Ei osumia.");
+  return `<p class="ali" aria-live="polite" style="margin:10px 0 4px">${maara}</p>
+    ${L_.slice(0, n).map((r, j) => tapahtumaRivi(r, j, a || {tapahtumat})).join("")}
     ${n < L_.length ? `<div style="height:10px"></div><button type="button" onclick="tapahtumiaLisaa()">Näytä lisää (${Math.min(TAP_SIVU, L_.length - n)})</button>` : ""}`;
 }
 function tapahtumatOsio(a){
   const tap = a.tapahtumat;
-  if (!Array.isArray(tap)) return `<div class="kortti"><h2>Tapahtumat</h2><p class="ali" aria-live="polite">Lasketaan…</p></div>`;
+  const kat = tapKat ? `<h2 class="tapkat"><button type="button" class="takaisin" onclick="tapahtumaKatPois()" aria-label="Takaisin kaikkiin tapahtumiin">‹</button><span>${esc(tapKat.kategoria)} · ${esc(jaksoTeksti(tapKat.jakso))}</span></h2>` : "";
+  const viesti = tapViesti ? `<div class="ilmoitus" role="status">${esc(tapViesti)}</div>` : "";
+  if (!Array.isArray(tap)) return `<div class="kortti">${kat || "<h2>Tapahtumat</h2>"}<p class="ali" aria-live="polite">Lasketaan…</p></div>`;
   const kuut = (a.kuukaudet || []).map(x => x.kk).reverse();
   if (tapKk && !kuut.includes(tapKk)) tapKk = "";
   const tunt = tap.filter(r => r[5]).length;
-  return `<div class="kortti paa"><h2>Tapahtumat</h2>
+  const ohje = a.siirtokategoriat ? " Napauta ostosta, niin voit siirtää sen toiseen kategoriaan." : "";
+  if (tapKat) return `<div class="kortti paa">${kat}${viesti}
+    <input id="tap_haku" class="pieni" type="search" placeholder="Hae kategorian ostoista" aria-label="Hae kategorian ostoista" value="${esc(tapHaku)}" oninput="tapahtumaHaku(this.value)" autocomplete="off">
+    <div id="tap_lista">${tapahtumaLista(tap, a)}</div>
+    <p class="pieni-teksti" style="margin:10px 0 0">Tiliotteen rivit, uusin ensin. Pikakirjaukset eivät ole mukana: ne näkyvät Kirjaa-näkymässä.${ohje}</p></div>`;
+  return `<div class="kortti paa"><h2>Tapahtumat</h2>${viesti}
     <input id="tap_haku" class="pieni" type="search" placeholder="Hae: kauppa, kategoria tai summa" aria-label="Hae tapahtumista" value="${esc(tapHaku)}" oninput="tapahtumaHaku(this.value)" autocomplete="off">
     <div class="tapsuodin">
       <select id="tap_kk" aria-label="Kuukausi" onchange="tapahtumaKk(this.value)"><option value="">Kaikki kuukaudet</option>${kuut.map(k =>
         `<option value="${esc(k)}"${k === tapKk ? " selected" : ""}>${esc(kkIso(k))}</option>`).join("")}</select>
       <label class="valinta"><input id="tap_tunt" type="checkbox"${tapVainTuntemattomat ? " checked" : ""} onchange="tapahtumaTuntemattomat(this.checked)"> Vain tunnistamattomat (${tunt})</label></div>
-    <div id="tap_lista">${tapahtumaLista(tap)}</div>
-    <p class="pieni-teksti" style="margin:10px 0 0">Tiliotteen rivit (ei pikakirjauksia), uusin ensin.</p></div>`;
+    <div id="tap_lista">${tapahtumaLista(tap, a)}</div>
+    <p class="pieni-teksti" style="margin:10px 0 0">Tiliotteen rivit (ei pikakirjauksia), uusin ensin.${ohje}</p></div>`;
 }
+function tapAnalyysi(){ return analyysiTuore() ? analyysiData : analyysiData || analyysiVanha; }
 function paivitaTapLista(){
-  const el = document.getElementById("tap_lista"), a = analyysiTuore() ? analyysiData : analyysiData || analyysiVanha;
-  if (el && a && Array.isArray(a.tapahtumat)) el.innerHTML = tapahtumaLista(a.tapahtumat);
+  const el = document.getElementById("tap_lista"), a = tapAnalyysi();
+  if (el && a && Array.isArray(a.tapahtumat)) el.innerHTML = tapahtumaLista(a.tapahtumat, a);
 }
 window.tapahtumaHaku = function(v){ tapHaku = v; tapNakyvissa = TAP_SIVU; paivitaTapLista(); };
 window.tapahtumaKk = function(v){ tapKk = v; tapNakyvissa = TAP_SIVU; paivitaTapLista(); };
 window.tapahtumaTuntemattomat = function(v){ tapVainTuntemattomat = !!v; tapNakyvissa = TAP_SIVU; paivitaTapLista(); };
 window.tapahtumiaLisaa = function(){ tapNakyvissa += TAP_SIVU; paivitaTapLista(); };
+// kategoriarivin napautus: Analyysi → Tapahtumat kategorian ja jakson ostoihin
+window.kategorianOstot = function(ev, kategoria, jakso){
+  if (ev) ev.preventDefault();
+  tapKat = {kategoria: String(kategoria), jakso: String(jakso || "")};
+  tapHaku = ""; tapKk = ""; tapVainTuntemattomat = false; tapNakyvissa = TAP_SIVU; tapSiirto = null; tapViesti = null;
+  analyysiOsio = "tapahtumat"; L.kirjoita("analyysiOsio", "tapahtumat");
+  if ((location.hash || "").slice(1) !== "analyysi") location.hash = "#analyysi";
+  piirra();
+  if (window.scrollTo) window.scrollTo(0, 0);
+};
+window.tapahtumaKatPois = function(){ tapKat = null; tapHaku = ""; tapNakyvissa = TAP_SIVU; tapSiirto = null; tapViesti = null; piirra(); };
+// menorivin napautus: siirtopaneeli rivin alle (sama napautus sulkee); oletus kaikki kaupan ostot ehdotetulla hakusanalla
+window.avaaSiirto = function(ev, j){
+  if (ev) ev.preventDefault();
+  const a = tapAnalyysi(); if (!a || !Array.isArray(a.tapahtumat)) return;
+  const r = tapahtumaSuodatus(a.tapahtumat, tapHaku, tapKk, tapVainTuntemattomat, tapKat)[j];
+  if (!r || tapSiirtoKiire) return;
+  tapSiirto = tapSiirto && tapSiirto.rivi === r ? null : {rivi: r, kaikki: true, kategoria: "", hakusana: ehdotaHakusana(r[6]), virhe: null};
+  tapViesti = null; paivitaTapLista();
+  const el = document.getElementById("siirto_kat"); if (el && el.focus) el.focus();
+};
+window.siirtoKategoria = function(v){ if (tapSiirto){ tapSiirto.kategoria = v; tapSiirto.virhe = null; } };
+window.siirtoLaji = function(kaikki){ if (tapSiirto){ tapSiirto.kaikki = !!kaikki; tapSiirto.virhe = null; paivitaTapLista(); } };
+window.siirtoHakusana = function(v){
+  if (!tapSiirto) return;
+  tapSiirto.hakusana = v;
+  const el = document.getElementById("siirto_osumat"), a = tapAnalyysi();
+  if (el && a) el.innerHTML = osumaTeksti(siirtoOsumat(a.tapahtumat, v, tapSiirto.rivi[6]));
+};
+window.siirtoPeru = function(){ tapSiirto = null; paivitaTapLista(); };
+window.siirra = async function(){
+  const S = tapSiirto; if (!S || tapSiirtoKiire) return;
+  if (!S.kategoria){ S.virhe = "Valitse kategoria."; paivitaTapLista(); return; }
+  if (S.kaikki && !siirtoOsumat([], S.hakusana).kelpaa){ S.virhe = osumaTeksti({kelpaa: false}); paivitaTapLista(); return; }
+  const r = S.rivi, runko = {nimi: r[6], kategoria: S.kategoria, kaikki: S.kaikki, pvm: r[0], summa: r[1],
+                             hakusana: S.kaikki ? S.hakusana.trim() : null};
+  tapSiirtoKiire = true; paivitaTapLista();
+  try {
+    const res = await haku("/api/siirra", {method: "POST", headers: {"X-Saasto": "1", "Content-Type": "application/json"}, body: JSON.stringify(runko)}, 60000);
+    if (res.status === 401 && !PAIKALLINEN){ tarvitaanKirjautuminen = true; throw new Error("kirjautuminen vanhentui"); }
+    const v = await res.json().catch(() => ({}));
+    if (v.ok){
+      if (v.tila && v.tila.ok !== false){ tila = v.tila; L.kirjoita("tila", tila); }   // uusi tilannekuva mitätöi analyysin
+      const n = Number(v.siirretty) || 1;
+      tapViesti = `Siirretty: ${n} ${n === 1 ? "ostos" : "ostosta"} → ${v.kategoria || S.kategoria}`;
+      tapSiirto = null;
+    } else S.virhe = v.virhe || "Siirto epäonnistui.";
+  } catch(e){
+    S.virhe = PAIKALLINEN ? virheTekstiPaikallinen(e) : "Kotikone ei ole tavoitettavissa. Siirto onnistuu kotiverkossa.";
+  } finally { tapSiirtoKiire = false; piirra(); }
+};
 // tunnistamaton rivi → Kirjaa-näkymän luokittelukortti, jossa napautettu kauppa ensimmäisenä (jos se on listalla)
 window.luokitteluun = function(ev, nimi){
   if (ev) ev.preventDefault();
@@ -1625,7 +1761,7 @@ function osuvuusArvo(){
   const O = osuvuusTiedot(a.osuvuus);
   return O.arvioituja ? {teksti: `${O.osumia}/${O.arvioituja} osui`, luokka: ""} : null;
 }
-window.valitseAnalyysiOsio = function(o){ analyysiOsio = o; L.kirjoita("analyysiOsio", o); piirra(); };
+window.valitseAnalyysiOsio = function(o){ analyysiOsio = o; L.kirjoita("analyysiOsio", o); tapKat = null; tapSiirto = null; tapViesti = null; piirra(); };
 window.valitseAnalyysiVuosi = function(v){ analyysiVuosi = v; piirra(); };
 window.valitseAnalyysiKk = function(k){ analyysiKk = k; piirra(); };
 window.analyysiUudelleen = function(){ analyysiVirhe = null; piirra(); };
