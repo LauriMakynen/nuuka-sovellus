@@ -635,7 +635,7 @@ function varmuuskopioMuistutus(t, tanaan){
 // ---------- synkronointi kotikoneen kanssa ----------
 // Kotinäytön sovellus pysyy iPhonen muistissa päiviä, jolloin sivua ei ladata uudelleen eikä uusi versio tule perille.
 // Kotikone kertoo oman versionsa tilannekuvassa (tila.versio); jos se on uudempi kuin tämä sivu, sivu ladataan kerran.
-const SOVELLUSVERSIO = 47;
+const SOVELLUSVERSIO = 48;
 function tarkistaVersio(){
   if (!tila || !tila.versio || tila.versio <= SOVELLUSVERSIO || kirjoittaa()) return;
   let yritetty = null; try { yritetty = sessionStorage.getItem("ladattuVersio"); } catch(e){}
@@ -2368,7 +2368,8 @@ const PT = {
   kyOffline: "Ei verkkoyhteyttä. Mitään ei lähetetty.",
   kyAvainEiKelpaa: "Vastausta ei saatu: avain ei kelpaa. Tarkista avain asetuksista.",
   kyMyohemmin: "Vastausta ei saatu: yritä myöhemmin uudelleen.",
-  kyVerkko: "Vastausta ei saatu: Claudeen ei saatu yhteyttä. Yritä myöhemmin uudelleen.",
+  kyVerkko: "Vastausta ei saatu: selain ei saanut yhteyttä Claudeen. Jos käytössä on mainosesto tai tietosuojalaajennus (esim. Brave Shields, uBlock), salli osoite api.anthropic.com.",
+  kyAikaraja: "Vastausta ei saatu: Claude ei vastannut kahdessa minuutissa. Yritä uudelleen.",
   kyEpaonnistui: "Vastausta ei saatu.",
   kyVastattu: p => "Vastattu " + p + ".",
   kyLinkki: "Kysy Nuukalta ›",
@@ -2757,9 +2758,10 @@ async function claudeHaku(f, avain, runko, aikaraja){
       "anthropic-beta": "server-side-fallback-2026-07-01",
       "anthropic-dangerous-direct-browser-access": "true",
       "content-type": "application/json"}, body: JSON.stringify(runko)});
-    let vastaus;
+    let vastaus, virheTyyppi;
     if (r.status === 200) vastaus = await r.json().catch(e => { if (keskeytys.signal.aborted) throw e; return undefined; });
-    return {status: r.status, vastaus};
+    else virheTyyppi = await r.json().then(j => j && j.error && j.error.type, () => undefined);   // esim. invalid_request_error
+    return {status: r.status, vastaus, virheTyyppi};
   } finally { clearTimeout(ajastin); }
 }
 // Palauttaa uuden tilannekuvan (vastaus käsiteltiin: kommentti tallessa, tai Claude kieltäytyi ja tila kertoo
@@ -2852,18 +2854,20 @@ async function pyydaKysy(laji, kysymys, deps){
 }
 function peruutaKysy(deps){ kyVahvistus = null; kyViesti = null; ((deps && deps.piirra) || piirra)(); }
 // Lähettää vain vahvistetun pyynnön; ilman verkkoa ei mitään (vahvistus jää, voi lähettää, kun verkko palaa).
+const KYSY_AIKARAJA_MS = 120000;   // Kysy Nuukalta: käyttäjä odottaa vastausta, joten pidempi aikaraja
 async function lahetaKysy(deps){
   const k = (deps && deps.kutsu) || kutsu, f = (deps && deps.fetch) || ((u, i) => fetch(u, i));
   const nav = (deps && deps.navigator) || navigator, pp = (deps && deps.piirra) || piirra;
-  const aikaraja = (deps && deps.aikaraja) || AI_AIKARAJA_MS;
+  const aikaraja = (deps && deps.aikaraja) || KYSY_AIKARAJA_MS;
   const p = kyVahvistus;
   if (kyKiire || !p) return;
   if (nav.onLine === false){ kyViesti = PT.kyOffline; pp(); return; }
   kyKiire = true; kyViesti = null; pp();
   try {
     let h = null, virhe = null;
-    try { h = await claudeHaku(f, p.avain, p.runko, aikaraja); } catch(e){ virhe = "verkko"; }   // myös aikaraja
-    if (!virhe && h.status !== 200) virhe = "HTTP " + h.status;
+    try { h = await claudeHaku(f, p.avain, p.runko, aikaraja); }
+    catch(e){ virhe = e && e.name === "AbortError" ? "aikaraja" : "verkko: " + ((e && e.message) || "tuntematon"); }
+    if (!virhe && h.status !== 200) virhe = "HTTP " + h.status + (h.virheTyyppi ? " " + h.virheTyyppi : "");
     else if (!virhe && h.vastaus === undefined) virhe = "vastaus";
     kyVahvistus = null;
     const t = virhe ? await k("/api/tekoaly/kysy/virhe", {laji: p.laji, virhe})
@@ -2873,8 +2877,13 @@ async function lahetaKysy(deps){
   } catch(e){ kyViesti = virheTekstiPaikallinen(e); }
   finally { kyVahvistus = null; kyKiire = false; pp(); }
 }
+// Syy käyttäjälle + tekninen tunniste suluissa, jotta vian voi selvittää (ei avainta eikä lähetettyjä lukuja).
 function kysySyy(virhe){
-  return /^HTTP 40[13]$/.test(virhe) ? PT.kyAvainEiKelpaa : virhe === "verkko" ? PT.kyVerkko : PT.kyMyohemmin;
+  const v = String(virhe || "");
+  if (/^HTTP 40[13]\b/.test(v)) return PT.kyAvainEiKelpaa;
+  if (v === "aikaraja") return PT.kyAikaraja;
+  if (v === "verkko" || v.startsWith("verkko:")) return PT.kyVerkko + (v.length > 7 ? ` (${v.slice(8).trim()})` : "");
+  return PT.kyMyohemmin + (/^HTTP /.test(v) ? ` (${v})` : "");
 }
 // Lähetettävät (tai lähetetyt) luvut luettavana: rivit nimi – arvo, sisäkkäiset osat väliotsikoin, listat taitettuina.
 function kysyTiedotTaulukko(t, avain){
